@@ -1,0 +1,71 @@
+\phantomsection\addcontentsline{toc}{section}{Phụ lục}
+\section*{Phụ lục}
+\subsection*{Kế hoạch làm việc của nhóm}
+Để thực hiện đề tài \emph{Phân tích và mô phỏng bộ nhớ Cache trong hệ thống máy tính bằng Verilog}, nhóm xây dựng kế hoạch làm việc gồm sáu giai đoạn. Các nội dung được triển khai lần lượt từ nghiên cứu cơ sở lý thuyết, lựa chọn phương án thiết kế đến xây dựng mô hình, kiểm thử và đánh giá kết quả. Trong quá trình thực hiện, nhóm thường xuyên trao đổi, kiểm tra chéo và điều chỉnh thiết kế khi phát hiện sai sót.
+
+\begingroup
+\setlist[itemize,1]{leftmargin=1.65em,label=\textcolor{sami}{\textbullet},topsep=3pt,parsep=0pt,itemsep=2pt}
+\subsubsection*{Giai đoạn 1. Tìm hiểu đề tài và xác định yêu cầu}
+\begin{itemize}
+\item Nghiên cứu yêu cầu của đề tài và xác định mục tiêu cần đạt được.
+\item Thu thập tài liệu về kiến trúc máy tính, hệ thống phân cấp bộ nhớ và bộ nhớ Cache.
+\item Xác định phạm vi mô phỏng hệ thống gồm CPU, D-Cache và bộ nhớ chính RAM.
+\item Thống nhất các thông số cơ bản của hệ thống, yêu cầu chức năng và tiêu chí đánh giá hiệu năng.
+\item Xây dựng đề cương báo cáo và kế hoạch triển khai các nội dung của dự án.
+\end{itemize}
+
+\subsubsection*{Giai đoạn 2. Nghiên cứu cơ sở lý thuyết và nguyên lý hoạt động}
+\begin{itemize}
+\item Tìm hiểu nguyên lý cục bộ theo thời gian và không gian.
+\item Phân tích cấu trúc Cache Line, các trường địa chỉ và cách tổ chức dữ liệu trong Cache.
+\item Xây dựng lưu đồ xử lý các trường hợp Read Hit, Read Miss, Write Hit và Write Miss.
+\item Nghiên cứu các phương pháp ánh xạ, thuật toán thay thế và chính sách ghi dữ liệu.
+\item Xây dựng các ví dụ tính toán và xác định những chỉ số cần đo khi đánh giá hiệu năng.
+\end{itemize}
+
+\clearpage
+\subsubsection*{Giai đoạn 3. Lựa chọn phương án và thiết kế hệ thống}
+\begin{itemize}
+\item So sánh ưu điểm, hạn chế của các phương án tổ chức Cache và lựa chọn cấu hình phù hợp với phạm vi đề tài.
+\item Thống nhất sử dụng D-Cache dung lượng 256 B, kiến trúc 4-way Set Associative và kích thước mỗi Cache Line là 16 B.
+\item Lựa chọn thuật toán thay thế Xorshift32 kết hợp với chính sách Write-Through và No-Write-Allocate.
+\item Xây dựng sơ đồ kiến trúc tổng thể và phân chia hệ thống thành các module chức năng.
+\item Xác định các tín hiệu đầu vào, đầu ra và quy trình trao đổi dữ liệu giữa CPU, D-Cache và RAM.
+\item Thiết kế đường dữ liệu và máy trạng thái điều khiển FSM.
+\end{itemize}
+
+\subsubsection*{Giai đoạn 4. Xây dựng và tích hợp mã nguồn Verilog}
+\begin{itemize}
+\item Thiết lập môi trường lập trình và mô phỏng với Icarus Verilog.
+\item Xây dựng các module lưu trữ Tag, Valid và dữ liệu Cache.
+\item Hiện thực logic phát hiện Hit/Miss, lựa chọn way, lựa chọn word và cập nhật dữ liệu.
+\item Xây dựng bộ điều khiển Cache, bộ sinh số giả ngẫu nhiên và các bộ đếm thống kê.
+\item Xây dựng mô hình RAM có khả năng thay đổi độ trễ.
+\item Tích hợp các module thành D-Cache hoàn chỉnh và ghép nối với CPU, RAM.
+\item Biên dịch, kiểm tra kết nối và xử lý các lỗi phát sinh trong quá trình tích hợp.
+\end{itemize}
+
+\clearpage
+\subsubsection*{Giai đoạn 5. Mô phỏng, kiểm thử và đánh giá hiệu năng}
+\begin{itemize}
+\item Xây dựng các testbench kiểm tra riêng từng module và các trường hợp biên.
+\item Kiểm thử chức năng đọc, ghi, nạp dòng và thay thế dữ liệu của D-Cache khi kết nối với RAM.
+\item Xây dựng chương trình kiểm thử tích hợp toàn hệ thống CPU--D-Cache--RAM.
+\item Tự động hóa quá trình biên dịch và chạy kiểm thử bằng PowerShell.
+\item Quan sát dạng sóng trên VaporView, đối chiếu tín hiệu và kết quả mô phỏng với tính toán lý thuyết.
+\item Thực hiện các bài benchmark với kích thước miền dữ liệu và mẫu truy cập khác nhau.
+\item Tổng hợp Hit Rate, Miss Rate và AMAT, phân tích nguyên nhân dẫn đến sự khác biệt giữa các trường hợp.
+\item Điều chỉnh thiết kế khi phát hiện sai lệch và chạy lại các bộ kiểm thử để kiểm tra kết quả sau khi sửa.
+\end{itemize}
+
+\subsubsection*{Giai đoạn 6. Tổng hợp kết quả và hoàn thiện dự án}
+\begin{itemize}
+\item Tổng hợp nội dung nghiên cứu, mã nguồn, sơ đồ thiết kế và kết quả mô phỏng.
+\item Xây dựng báo cáo cuối kỳ và slide thuyết trình.
+\item Kiểm tra chéo thông số kỹ thuật, thuật ngữ, hình ảnh và số liệu giữa báo cáo, slide và mã nguồn.
+\item Hoàn thiện định dạng báo cáo, trích dẫn và danh mục tài liệu tham khảo.
+\item Đánh giá mức độ hoàn thành của dự án, xác định những hạn chế và đề xuất hướng phát triển.
+\item Chuẩn bị nội dung thuyết trình, chạy thử phần mô phỏng và dự kiến các câu hỏi phản biện.
+\item Rà soát toàn bộ sản phẩm trước khi nộp bài.
+\end{itemize}
+\endgroup

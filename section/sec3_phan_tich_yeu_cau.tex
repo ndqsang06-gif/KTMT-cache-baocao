@@ -1,0 +1,97 @@
+% !TeX root = ../main.tex
+\section{Nguyên lý hoạt động của bộ nhớ Cache}
+
+\subsection{Cache Hit và Cache Miss}
+
+Nếu một way trong set được chọn có Valid bằng 1 và Tag khớp, truy cập đó là Cache Hit. Nếu cả bốn way đều không thỏa mãn, truy cập là Cache Miss. Một lần ghi trúng vẫn có thể phải chờ RAM, tùy vào chính sách ghi \cite{s1}.
+
+\begin{table}[htbp]
+\caption{Các loại Cache Miss.}
+\compactspacing\centering\sffamily\footnotesize
+\reporttablewidth{2}
+\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.36\tabspace}>{\raggedright\arraybackslash}p{0.64\tabspace}}\reporttabletop
+\textbf{Loại trượt} & \textbf{Nguyên nhân} \\\reporttablemid
+Bắt buộc & Khối được truy cập lần đầu khi Cache còn trống. \\\addlinespace[2pt]
+Dung lượng & Tập dữ liệu đang sử dụng vượt quá sức chứa của Cache. \\\addlinespace[2pt]
+Xung đột & Nhiều khối tranh chỗ trong cùng một set. \\\addlinespace[2pt]
+Nhất quán & Bản sao bị vô hiệu hóa do tác nhân khác ghi vào vùng nhớ dùng chung. Trường hợp này nằm ngoài mô hình đơn nhân của nhóm. \\\addlinespace[2pt]
+\bottomrule\end{tabular}
+\end{table}
+
+Xét một chuỗi gồm năm khối khác nhau cùng ánh xạ vào set 2. Trong lần đi qua đầu tiên, cả năm khối đều được đọc lần đầu nên các lần trượt đều là bắt buộc. Khi nạp khối thứ năm, phần cứng vẫn phải thay một trong bốn dòng đã có. Nếu sau đó CPU đọc lại khối vừa bị loại, lần trượt này mới cho thấy tác động của xung đột.
+
+Như vậy, tín hiệu báo set đầy cho biết phần cứng phải chọn dòng thay thế. Muốn phân loại nguyên nhân của một lần trượt, ta còn phải xét lịch sử truy cập. Riêng hai bộ đếm hit và miss không cho biết từng loại trượt xảy ra bao nhiêu lần.
+
+\subsection{Thao tác đọc}
+
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=1cm]
+\item \textbf{Gửi yêu cầu.} CPU đặt địa chỉ cần đọc lên \texttt{address}, bật \texttt{read\_\allowbreak{}enable} và giữ \texttt{write\_\allowbreak{}enable} ở mức 0. Địa chỉ được giữ ổn định cho đến khi yêu cầu hoàn tất.
+\item \textbf{Tách địa chỉ.} D-Cache tách Tag để nhận diện khối, Index để chọn set và Offset để xác định word trong dòng.
+\item \textbf{Tra cứu.} Cache đọc đồng thời Tag và Valid của bốn way trong set. Một way trúng khi Valid bằng 1 và Tag khớp. Nếu không có way nào thỏa mãn, yêu cầu đọc bị trượt.
+\item \textbf{Xử lý và trả dữ liệu.} Nếu trúng, Cache chọn word từ way trúng, đưa lên \texttt{data\_\allowbreak{}out} và bật \texttt{ready}. Nếu trượt, D-Cache yêu cầu RAM đọc cả khối. Khi \texttt{ram\_\allowbreak{}ready} được bật, Cache nạp khối vào way trống hoặc thay một way khi set đầy, cập nhật Tag và Valid, đồng thời chuyển word yêu cầu cho CPU và báo \texttt{ready}.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\caption{Xử lý thao tác đọc.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-4.png}
+\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\end{figure}
+
+Điểm dễ bỏ sót là lần đọc gây trượt cũng phải nhận được kết quả đúng. Nếu chỉ kiểm tra lần đọc lại, một lỗi trên đường chuyển dữ liệu trực tiếp từ RAM về CPU có thể bị che khuất vì lúc đó mảng dữ liệu đã được cập nhật.
+
+\subsection{Thao tác ghi}
+
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=1cm]
+\item \textbf{Gửi yêu cầu.} CPU đặt địa chỉ chẵn lên \texttt{address}, đưa word cần ghi lên \texttt{write\_\allowbreak{}data}, bật \texttt{write\_\allowbreak{}enable} và giữ \texttt{read\_\allowbreak{}enable} ở mức 0.
+\item \textbf{Tách địa chỉ.} Tag nhận diện khối, Index chọn set. Ba bit Word Offset xác định word cần sửa, còn bit thấp nhất bằng 0.
+\item \textbf{Tra cứu.} D-Cache kiểm tra Valid và so sánh Tag ở bốn way. Vector \texttt{hit} xác định way được phép ghi. Mạch giải mã Offset tạo mặt nạ chọn duy nhất một word.
+\item \textbf{Xử lý và xác nhận.} Nếu ghi trúng, Cache sửa word đã chọn và chuyển cùng địa chỉ, dữ liệu xuống RAM theo Write-Through. Nếu ghi trượt, Cache chỉ gửi yêu cầu xuống RAM và giữ nguyên các dòng theo No-Write-Allocate. Trong cả hai nhánh, bộ điều khiển giữ \texttt{ram\_\allowbreak{}write} đến khi \texttt{ram\_\allowbreak{}ready} được bật rồi báo \texttt{ready} cho CPU.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\caption{Xử lý thao tác ghi theo chính sách của nhóm.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-5.png}
+\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\end{figure}
+
+Ví dụ, CPU ghi vào word thứ tư của một dòng đang hợp lệ. D-Cache phải giữ nguyên bảy word khác. Nếu thay cả dòng bằng dữ liệu của một lần ghi 16 bit, lần đọc lại word đích có thể vẫn đúng nhưng dữ liệu xung quanh đã bị hỏng. Vì vậy, trong phần kiểm thử nhóm đọc lại cả hai word liền kề.
+
+Nếu có hàng đợi ghi, CPU có thể tiếp tục sau khi hàng đợi nhận yêu cầu. Bộ điều khiển khi ấy phải xử lý thêm hai trường hợp. Khi hàng đợi đầy, CPU phải chờ chỗ trống. Khi CPU đọc một địa chỉ đang chờ ghi, hệ thống phải chuyển tiếp giá trị mới hoặc chờ ghi xong để tránh đọc giá trị cũ. Với mô hình hiện tại, giao dịch ghi kết thúc khi RAM báo hoàn tất \cite{s1}.
+
+\subsection{Đánh giá hiệu năng}
+
+Với cùng một tập truy cập, tỷ lệ trúng và trượt được tính bằng:
+
+\[\mathrm{Hit\ Rate}=\frac{N_{hit}}{N_{hit}+N_{miss}},\qquad
+\mathrm{Miss\ Rate}=\frac{N_{miss}}{N_{hit}+N_{miss}}.\]
+
+Hit Time là thời gian hoàn tất một truy cập trúng. Miss Penalty là phần thời gian tăng thêm khi trượt, so với truy cập trúng. Thời gian truy cập trung bình được biểu diễn bằng AMAT \cite{s1}, \cite{s2}:
+
+\[\mathrm{AMAT}=\mathrm{Hit\ Time}+\mathrm{Miss\ Rate}\times\mathrm{Miss\ Penalty}.\]
+
+Khi dùng công thức, nhóm thống nhất đơn vị là chu kỳ clock và dùng tỷ lệ trượt ở dạng số thập phân. Ví dụ, 1,6\% tương ứng 0,016. Trong phần kết quả, công thức được áp dụng cho các benchmark chỉ đọc, không lấy tỷ lệ hit/miss hỗn hợp đọc và ghi để suy ra trực tiếp thời gian trung bình.
+
+\begin{table}[htbp]
+\caption{Các hướng cải thiện hiệu năng Cache và đánh đổi đi kèm.}
+\compactspacing\centering\sffamily\footnotesize
+\reporttablewidth{3}
+\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}}\reporttabletop
+\textbf{Mục tiêu} & \textbf{Biện pháp} & \textbf{Điểm cần cân nhắc} \\\reporttablemid
+Giảm tỷ lệ trượt & Tăng số way hoặc dung lượng & Tăng số bộ so sánh hoặc diện tích lưu trữ \\\addlinespace[2pt]
+Giảm thời gian phạt & Ưu tiên truyền word cần đọc trước & Phải theo dõi phần còn lại của khối \\\addlinespace[2pt]
+Giảm thời gian trúng & Giảm kích thước và số way ở L1 & Có thể tăng số lần trượt do xung đột \\\addlinespace[2pt]
+\bottomrule\end{tabular}
+\end{table}
+
+\clearpage
+\subsubsection{Ảnh hưởng của thời gian phạt}
+
+Với 1000 lần đọc, giả sử có thêm 10 lần trượt thay cho 10 lần trúng. Mỗi lần trượt phát sinh 11 chu kỳ, nên tổng thời gian tăng 110 chu kỳ. Tỷ lệ trượt chỉ tăng một điểm phần trăm nhưng thời gian trung bình tăng 0,11 chu kỳ cho mỗi lần đọc. Đây là ví dụ tính theo cấu hình của nhóm để thấy ảnh hưởng của Miss Penalty.
+
+\subsubsection{Đánh đổi khi thay đổi kích thước khối}
+
+Giả sử giữ dung lượng dữ liệu ở 256 B và tăng kích thước khối từ 16 B lên 32 B. Số dòng sẽ giảm từ 16 xuống 8. Khi duyệt mảng tuần tự, một lần nạp có thể phục vụ nhiều word liên tiếp hơn. Nếu chương trình chỉ sử dụng một word ở mỗi khối, phần dữ liệu nạp thêm ít có tác dụng và số vị trí để lưu những khối khác lại giảm.
+
+Một cách khác là bổ sung L2 để một số lần trượt tại L1 được xử lý trước khi phải truy cập RAM. Khi đó cần biết thêm độ trễ và tỷ lệ trượt của L2 mới tính được AMAT. Các phương án này dùng để phân tích lựa chọn thiết kế. Số liệu ở phần 6 được đo với một cấp Cache và kích thước khối 16 B.

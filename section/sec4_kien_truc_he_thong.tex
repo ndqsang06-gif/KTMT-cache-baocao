@@ -1,0 +1,241 @@
+% !TeX root = ../main.tex
+\section{Các phương án thiết kế Cache}
+
+\subsection{Phương pháp ánh xạ}
+
+Nhóm xem xét ba cách tổ chức phổ biến trước khi chọn cấu hình D-Cache \cite{s3}.
+
+Trước khi chọn cách ánh xạ, nhóm phân biệt ba đại lượng. S là số set, E là số way của mỗi set và B là số byte dữ liệu trên một line. Dung lượng dữ liệu bằng S $\times$ E $\times$ B. Nếu giữ dung lượng và kích thước line cố định thì tăng số way đồng nghĩa với giảm số set. Hai lựa chọn này làm thay đổi cả số bit Index và số Tag cần so sánh.
+
+\begin{figure}[htbp]
+\caption{Tổ chức bộ nhớ Cache theo set, way và Cache Line.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-6.png}
+\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\end{figure}
+
+\subsubsection{Ánh xạ trực tiếp}
+
+Với ánh xạ trực tiếp, mỗi set chỉ có một way. Bộ điều khiển lấy số hiệu khối chia lấy dư cho tổng số dòng để xác định vị trí duy nhất của khối. Chẳng hạn, với Cache bốn dòng như hình dưới, khối 0, 4 và 8 đều vào dòng 0. Khi CPU lần lượt đọc các khối 0, 4, 0, 4 từ trạng thái rỗng, cả bốn lần đều trượt. Dòng 0 liên tục bị ghi đè trong khi ba dòng còn lại vẫn trống.
+
+Ưu điểm của cách này là Index xác định ngay dòng dữ liệu. Phần cứng chỉ đọc một Tag và Valid, không cần mạch chọn giữa nhiều way. Khi đọc trượt, dòng đích cũng đã xác định nên không cần thuật toán chọn dòng để thay thế.
+
+\begin{figure}[htbp]
+\caption{Ánh xạ trực tiếp với bốn dòng và trình tự tra cứu.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-1.png}
+\sourcecredit{Nhóm vẽ theo phương án thiết kế~\cite{s3}.}
+\end{figure}
+
+\subsubsection{Ánh xạ liên kết toàn phần}
+
+Ở phương án này, tất cả các dòng thuộc cùng một set. Địa chỉ chỉ còn Tag và Offset. Khối 0 và khối 4 có thể nằm ở hai dòng khác nhau. Với chuỗi vừa xét, hai lượt đọc đầu nạp khối, hai lượt tiếp theo đều trúng. Khi vẫn còn một dòng trống, bộ điều khiển có thể sử dụng dòng đó cho bất kỳ khối mới nào.
+
+Đổi lại, muốn kiểm tra song song trong một lượt, mạch phải so sánh Tag yêu cầu với Tag ở tất cả các dòng hợp lệ, sau đó chọn dữ liệu từ dòng trúng. Khi tăng dung lượng, số bộ so sánh và số đầu vào của mạch chọn dữ liệu cùng tăng. Liên kết toàn phần loại bỏ giới hạn vị trí nhưng vẫn có thể trượt khi truy cập lần đầu hoặc khi tập dữ liệu vượt quá sức chứa.
+
+\begin{figure}[htbp]
+\caption{Tra cứu Tag trên toàn bộ các dòng trong ánh xạ liên kết toàn phần.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-2.png}
+\sourcecredit{Nhóm vẽ theo phương án thiết kế~\cite{s3}.}
+\end{figure}
+
+\subsubsection{Ánh xạ liên kết tập hợp}
+
+Với set-associative, set của một block được xác định theo công thức dưới đây.
+
+\[\mathrm{Set\ Index}=\mathrm{Block\ Number}\bmod\mathrm{Number\ of\ Sets}.\]
+
+Trong ví dụ hai set, hai way, các khối chẵn vào set 0 và các khối lẻ vào set 1. Hai khối 0 và 4 có thể cùng ở set 0. Nếu đọc tiếp khối 8, bộ điều khiển chỉ được chọn một trong hai way của set 0 dù cả set 1 vẫn còn trống. Phạm vi chọn dòng thay thế cũng chính là phạm vi các Tag cần kiểm tra.
+
+\begin{figure}[htbp]
+\caption{Ví dụ minh họa ánh xạ liên kết tập hợp hai way.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-7.png}
+\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\end{figure}
+
+\subsubsection{So sánh trên cùng dung lượng}
+
+Để so sánh công bằng, nhóm giữ 16 dòng, 16 B mỗi dòng và địa chỉ 16 bit. Offset luôn có 4 bit. Ánh xạ trực tiếp có 16 set nên cần 4 bit Index và 8 bit Tag. Liên kết toàn phần chỉ có một set nên dùng 12 bit Tag. Tổ chức 4-way có 4 set, dùng 2 bit Index và 10 bit Tag.
+
+\begin{figure}[htbp]
+\caption{Cấu trúc địa chỉ ứng với ba phương pháp ánh xạ.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-3.png}
+\sourcecredit{Nhóm vẽ theo phương án thiết kế~\cite{s3}.}
+\end{figure}
+
+\begin{table}[htbp]
+\caption{So sánh các phương pháp ánh xạ.}
+\compactspacing\centering\sffamily\footnotesize
+\reporttablewidth{3}
+\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}}\reporttabletop
+\textbf{Phương pháp} & \textbf{Vị trí một block có thể đặt} & \textbf{Đặc điểm chính} \\\reporttablemid
+Direct Mapping & Một line cố định & Tra cứu đơn giản, nhưng các block cùng vị trí dễ thay thế lẫn nhau \\\addlinespace[2pt]
+Fully Associative & Bất kỳ line nào & Linh hoạt về vị trí; khi so sánh song song cần nhiều bộ so sánh Tag \\\addlinespace[2pt]
+Set-Associative & Bất kỳ way nào trong một set xác định & Giới hạn phạm vi so sánh trong set, đồng thời cho nhiều block cùng Index tồn tại \\\addlinespace[2pt]
+\bottomrule\end{tabular}
+\end{table}
+
+Với 16 line, ánh xạ trực tiếp dùng một bộ so sánh Tag. Liên kết toàn phần cần so sánh tới 16 Tag nếu tra cứu song song. Phương án bốn way chỉ so sánh bốn Tag của set được chọn.
+
+Nhóm chọn \textbf{4-way set-associative với 4 set}. Mỗi set chứa tối đa bốn block khác Tag; khi tra cứu chỉ cần so sánh bốn Tag trong set đã chọn. Cấu hình này giúp minh họa được ưu điểm của liên kết tập hợp và vẫn tạo được tình huống xung đột khi đưa block thứ năm vào cùng set. Đây là lựa chọn phù hợp với mục tiêu học tập và quan sát mô phỏng, chưa phải kết luận rằng 4-way là cấu hình tối ưu cho mọi chương trình.
+
+\subsection{Chính sách thay thế}
+
+Khi cần nạp line, hệ thống trước hết tìm way có Valid bằng 0. Chỉ khi cả bốn way của set đã hợp lệ mới phải chọn line để thay thế. Các phương án được cân nhắc gồm LRU, FIFO và Random \cite{s3}.
+
+\subsubsection{LRU và thứ tự sử dụng}
+
+Giả sử một set chứa các khối A, B, C, D theo thứ tự nạp. CPU vừa đọc lại A rồi cần nạp E. Nếu trước đó các khối chỉ được truy cập lúc nạp, thứ tự từ lâu nhất đến gần nhất sau khi đọc A trở thành B, C, D, A. LRU loại B. Để đưa ra quyết định này, bộ điều khiển phải cập nhật thứ tự mỗi khi nạp hoặc truy cập trúng. Khi số way tăng, việc lưu và cập nhật chính xác thứ tự của từng set phức tạp hơn \cite{s3}.
+
+\begin{figure}[htbp]
+\caption{Cập nhật thứ tự sử dụng theo LRU.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-4.png}
+\sourcecredit{Nhóm vẽ theo phương án thiết kế~\cite{s3}.}
+\end{figure}
+
+\subsubsection{FIFO và thứ tự nạp}
+
+Vẫn với ví dụ trên, FIFO giữ nguyên thứ tự A, B, C, D sau khi CPU đọc lại A. Khối bị loại là A vì vào trước nhất. Có thể dùng một con trỏ vòng cho mỗi set để chỉ way sẽ bị thay ở lượt kế tiếp. Sau khi thay thế, con trỏ dịch một vị trí và quay về đầu khi đi hết số way. Một lần hit không làm đổi con trỏ. Cách này tiết kiệm công cập nhật nhưng có thể loại chính dòng CPU vừa dùng.
+
+\begin{figure}[htbp]
+\caption{Con trỏ vòng quản lý thứ tự nạp theo FIFO.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-5.png}
+\sourcecredit{Nhóm vẽ theo phương án thiết kế~\cite{s3}.}
+\end{figure}
+
+\subsubsection{Thay thế giả ngẫu nhiên}
+
+Thiết kế dùng \textbf{Xorshift32} để sinh lựa chọn way khi set đã đầy. Way trống được ưu tiên theo thứ tự từ 0 đến 3. Cách làm này tránh phải duy trì thứ tự LRU cho từng set, nhưng vẫn cần thanh ghi trạng thái của bộ sinh giả ngẫu nhiên. 
+
+Một hạn chế của Random là có thể loại line còn hữu ích. Kết quả cũng phụ thuộc chuỗi truy cập và trạng thái khởi tạo của bộ sinh. Khi đối chiếu một trường hợp thay thế cụ thể, cần dùng cùng cấu hình và seed của bài kiểm thử, không suy ra rằng mọi lần chạy đều chọn cùng way.
+
+\begin{figure}[htbp]
+\caption{Chọn way thay thế bằng bộ sinh giả ngẫu nhiên.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-8.png}
+\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\end{figure}
+
+Với cùng thứ tự nạp và đọc lại A, cả A, B, C và D đều có thể được chọn tùy trạng thái bộ sinh. Khác biệt giữa ba phương án nằm ở thông tin được dùng để chọn dòng. Kết quả đo trong phần 6 chỉ áp dụng cho phương án Xorshift32.
+
+\begin{table}[htbp]
+\caption{So sánh ba chính sách thay thế trong một set đã đầy.}
+\compactspacing\centering\sffamily\footnotesize
+\reporttablewidth{3}
+\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}}\reporttabletop
+\textbf{Chính sách} & \textbf{Cách chọn line} & \textbf{Thông tin phải duy trì} \\\reporttablemid
+LRU & Loại line lâu nhất chưa được truy cập & Lịch sử sử dụng, cập nhật khi truy cập \\\addlinespace[2pt]
+FIFO & Loại line được nạp sớm nhất & Thứ tự nạp hoặc con trỏ theo set \\\addlinespace[2pt]
+Random & Chọn way theo bộ sinh giả ngẫu nhiên & Trạng thái của bộ sinh; không cần lịch sử truy cập từng set \\\addlinespace[2pt]
+\bottomrule\end{tabular}
+\end{table}
+
+\subsection{Chính sách ghi}
+
+Đối với Write Hit, hai phương án thường gặp là Write-Through và Write-Back. Write-Through gửi cập nhật xuống bộ nhớ cấp dưới trong mỗi lượt ghi. Write-Back giữ thay đổi trong Cache, đánh dấu Dirty và ghi trả khi cần. Đối với Write Miss, Write-Allocate nạp block trước khi ghi, còn No-Write-Allocate chuyển thao tác ghi xuống bộ nhớ mà không nạp line \cite{s3}.
+
+\subsubsection{Xử lý khi ghi trúng}
+
+\textbf{Write-Through.} Dữ liệu CPU gửi được ghi vào word tương ứng trong line và chuyển xuống bộ nhớ cấp dưới. Nếu CPU ghi ba lần liên tiếp vào cùng word, RAM nhận ba yêu cầu. Khi phải thay thế line sau khi ghi xong, bộ điều khiển có thể nạp trực tiếp khối mới vì RAM đã chứa giá trị mới nhất.
+
+\begin{figure}[htbp]
+\caption{Luồng ghi Write-Through. Bộ đệm ghi nét đứt là tùy chọn.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-9.png}
+\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\end{figure}
+
+\textbf{Write-Back.} Mỗi lần ghi trúng chỉ sửa bản sao trong Cache và đặt Dirty bằng 1. Ba lần ghi ở ví dụ trên có thể chỉ cần một lần ghi trả cả khối nếu dòng được giữ lại đến sau lần ghi cuối. Khi thay thế dòng bẩn, bộ điều khiển phải dùng Tag cũ và Index để xác định địa chỉ ghi trả. Nếu cập nhật Tag mới quá sớm, dữ liệu cũ có thể bị ghi nhầm vị trí. Đường dữ liệu còn phải hỗ trợ ghi trả cả khối, trong khi mô hình RAM hiện tại nhận từng word.
+
+\begin{figure}[htbp]
+\caption{Ghi tại Cache và ghi trả dòng bẩn theo Write-Back.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-6.png}
+\sourcecredit{Nhóm vẽ theo phương án thiết kế~\cite{s3}.}
+\end{figure}
+
+\begin{table}[htbp]
+\caption{So sánh Write-Through và Write-Back.}
+\compactspacing\centering\sffamily\footnotesize
+\reporttablewidth{3}
+\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}}\reporttabletop
+\textbf{Tiêu chí} & \textbf{Write-Through} & \textbf{Write-Back} \\\reporttablemid
+Thời điểm cập nhật cấp dưới & Ngay lập tức trong mỗi lượt ghi & Trì hoãn cho đến khi Cache Line bị thay thế \\\addlinespace[2pt]
+Sử dụng Dirty bit & Không & Có \\\addlinespace[2pt]
+Lưu lượng ghi xuống cấp dưới & Cao & Thấp, gộp nhiều lần sửa thành một lần ghi trả \\\addlinespace[2pt]
+Xử lý khi thay thế Line & Ghi đè trực tiếp không cần ghi trả & Phải ghi trả xuống cấp dưới nếu Dirty = 1 \\\addlinespace[2pt]
+Độ phức tạp bộ điều khiển & Đơn giản & Phức tạp hơn do thêm trạng thái ghi trả \\\addlinespace[2pt]
+\bottomrule\end{tabular}
+\end{table}
+
+\subsubsection{Xử lý khi ghi trượt}
+
+\textbf{Write-Allocate.} Giả sử CPU muốn ghi 2 byte vào một khối 16 B chưa có trong Cache. Nếu cấp phát dòng, hệ thống cần chọn vị trí, ghi trả dòng cũ khi cần, sau đó lấy khối từ RAM để giữ đúng 14 byte còn lại. Khi khối đã có đủ dữ liệu, thao tác ghi được thực hiện theo chính sách ghi trúng. Chi phí nạp có thể được bù lại nếu chương trình tiếp tục dùng các word trong cùng khối.
+
+\begin{figure}[htbp]
+\caption{Nạp khối trước khi ghi theo Write-Allocate.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-7.png}
+\sourcecredit{Nhóm vẽ theo phương án thiết kế~\cite{s3}.}
+\end{figure}
+
+\textbf{No-Write-Allocate.} Bộ điều khiển chỉ gửi địa chỉ và dữ liệu word xuống RAM. Không có đường nạp khối nào được kích hoạt và trạng thái các dòng đang giữ trong set không đổi. Đổi lại, lần đọc ngay sau đó vẫn trượt nếu chưa có yêu cầu khác nạp khối.
+
+\begin{figure}[htbp]
+\caption{Ghi trực tiếp xuống bộ nhớ cấp dưới khi Write Miss theo No-Write-Allocate.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-10.png}
+\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\end{figure}
+
+Nếu dùng Write-Allocate, Cache phải nạp khối trước khi sửa word. Cách này có lợi khi CPU sắp đọc lại chính khối vừa ghi. Với các lần ghi đơn lẻ, việc nạp cả khối có thể đẩy dữ liệu còn hữu ích ra khỏi Cache. Phép kiểm tra tại địa chỉ \texttt{0x0342} trong phần 6 cho thấy hệ quả của lựa chọn No-Write-Allocate.
+
+\begin{table}[htbp]
+\caption{So sánh hai cách xử lý khi ghi trượt.}
+\compactspacing\centering\sffamily\footnotesize
+\reporttablewidth{3}
+\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}}\reporttabletop
+\textbf{Tiêu chí} & \textbf{Write-Allocate} & \textbf{No-Write-Allocate} \\\reporttablemid
+Nạp Block khi Write Miss & Có nạp Data block từ cấp dưới vào Cache & Không nạp Data block vào Cache \\\addlinespace[2pt]
+Nơi nhận dữ liệu ghi & Ghi vào Cache Line vừa nạp (và theo Write Hit) & Ghi trực tiếp xuống bộ nhớ cấp dưới \\\addlinespace[2pt]
+Công việc phát sinh & Chọn Way, xử lý nạn nhân và đọc nạp Block & Chỉ thực hiện giao dịch ghi xuống cấp dưới \\\addlinespace[2pt]
+Ưu thế chính & Chuẩn bị sẵn dữ liệu cho các truy cập kế tiếp & Đơn giản, tránh nạp Block khi chỉ ghi đơn lẻ \\\addlinespace[2pt]
+Hạn chế chính & Tốn băng thông nạp và chiếm vị trí trong Cache & Truy cập đọc/ghi liền sau đó vào cùng Block vẫn Miss \\\addlinespace[2pt]
+\bottomrule\end{tabular}
+\end{table}
+
+\subsubsection{Tổ hợp được chọn cho D-Cache}
+
+Write-Back thường đi cùng Write-Allocate để nhiều lần sửa trên cùng một dòng có thể được gộp lại. Với mục tiêu quan sát rõ từng giao dịch giữa Cache và RAM, nhóm chọn Write-Through đi cùng No-Write-Allocate. Bảng dưới tóm tắt những thay đổi cần kiểm tra ở cả hai nơi lưu dữ liệu.
+
+\begin{table}[htbp]
+\caption{Xử lý ghi trúng và ghi trượt trong thiết kế của nhóm.}
+\compactspacing\centering\sffamily\footnotesize
+\reporttablewidth{3}
+\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}}\reporttabletop
+\textbf{Trường hợp} & \textbf{D-Cache} & \textbf{RAM} \\\reporttablemid
+Write Hit & Sửa đúng word trong way trúng & Nhận cùng dữ liệu ghi \\\addlinespace[2pt]
+Write Miss & Không nạp line, không sửa các line đang có & Nhận dữ liệu ghi trực tiếp \\\addlinespace[2pt]
+\bottomrule\end{tabular}
+\end{table}
+
+Lựa chọn này làm đơn giản quá trình thay thế vì không cần ghi trả line bẩn. Sau một lượt ghi hoàn tất, RAM đã nhận giá trị mới. Đổi lại, mọi lần ghi đều phải đi tới RAM. Thiết kế hiện tại không có write buffer tách việc ghi RAM khỏi CPU; CPU chờ tín hiệu hoàn tất. Do đó, Write Hit không đồng nghĩa với hoàn thành trong một chu kỳ như Read Hit.
+
+\clearpage
+\subsubsection{Giới hạn trong hệ thống có nhiều Cache}
+
+Giả sử hai CPU cùng lưu bản sao của khối X. CPU A sửa X và cập nhật RAM bằng Write-Through. Nếu dòng của CPU B vẫn hợp lệ, lần đọc tiếp theo ở B có thể trúng và trả giá trị cũ. Vì vậy, trong hệ nhiều nhân, còn cần cơ chế thông báo để cập nhật hoặc vô hiệu hóa bản sao cũ. Một cách là theo dõi giao dịch trên bus chung. Một cách khác là dùng thư mục ghi nhận các Cache đang giữ bản sao để gửi thông báo đến đúng nơi \cite{s3}.
+
+\begin{figure}[htbp]
+\caption{Tình huống hai Cache giữ các phiên bản dữ liệu khác nhau.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-8.png}
+\sourcecredit{Nhóm vẽ theo phương án thiết kế~\cite{s3}.}
+\end{figure}
+
+Hệ thống nhóm mô phỏng chỉ có một CPU và một D-Cache. Phép kiểm tra ghi rồi đọc lại xác nhận dữ liệu trên đường CPU--D-Cache--RAM của mô hình này. Việc duy trì tính nhất quán giữa nhiều Cache nằm ngoài phạm vi kiểm thử.

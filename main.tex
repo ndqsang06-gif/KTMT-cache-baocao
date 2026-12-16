@@ -1,0 +1,148 @@
+\documentclass[a4paper, 12pt]{article}
+\usepackage[margin=1in,headheight=16pt,headsep=20pt]{geometry}
+\usepackage[utf8]{vietnam}
+\usepackage{lmodern}
+\usepackage[unicode,hidelinks]{hyperref}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usepackage{array}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\graphicspath{{Hình/}}
+\usepackage{fancyhdr}
+\usepackage{indentfirst}
+\usepackage{enumitem}
+\usepackage{algorithm} 
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{dirtree}
+\newcommand{\dirnode}[1]{\texttt{#1}}
+\newcommand{\filenode}[1]{\texttt{#1}}
+%------define color -----------
+\definecolor{dkgreen}{rgb}{0,0.6,0}
+\definecolor{gray}{rgb}{0.5,0.5,0.5}
+\definecolor{mauve}{rgb}{0.58,0,0.82}
+\definecolor{fami}{RGB}{1,90,143}
+\definecolor{HeaderFooterBlue}{RGB}{0,45,90}
+%----listings setup ------
+\definecolor{codebg}{rgb}{0.95, 0.95, 0.95}  
+
+\input{PseudoCode_setup}
+
+% Thiết lập cho enumerate
+\setlist[enumerate,1]{label=\textcolor{HeaderFooterBlue}{\arabic*.}} % Cấp 1: Số
+\setlist[enumerate,2]{label=\textcolor{HeaderFooterBlue}{\alph*)}}  % Cấp 2: Chữ cái
+\setlist[enumerate,3]{label=\textcolor{HeaderFooterBlue}{\roman*)}} % Cấp 3: Số La Mã
+
+% Thiết lập cho itemize
+\setlist[itemize,1]{label=\textcolor{HeaderFooterBlue}{$\bullet$}}  % Cấp 1: Dấu chấm tròn
+\setlist[itemize,2]{label=\textcolor{HeaderFooterBlue}{$\blacktriangleright$}}   % Cấp 2: Dấu chấm rỗng
+\setlist[itemize,3]{label=\textcolor{HeaderFooterBlue}{$-$}}
+\usepackage{mathtools, amssymb, amsthm}
+\setlength{\parskip}{0pt}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[R]{\normalfont\thepage}
+\newcommand{\bodyspacing}{\linespread{1.655}\selectfont}
+\newcommand{\compactspacing}{\linespread{1}\selectfont}
+
+\definecolor{sami}{RGB}{1,90,143}
+\definecolor{FamiBlue}{RGB}{2,105,171}
+\renewcommand{\ttdefault}{lmtt}
+\newcommand{\abs}[1]{\left\lvert#1\right\rvert}
+\usepackage[explicit]{titlesec}
+\titleformat{\section}[block]{\normalfont\bfseries\centering}{\thesection}{.75em}{#1}
+\titleformat{\subsection}[block]{\normalfont\bfseries\raggedright}{\thesubsection}{.75em}{#1}
+\titleformat{\subsubsection}[block]{\normalfont\bfseries\itshape\raggedright}{\thesubsubsection}{.75em}{#1}
+\titlespacing{\section}{0pt}{0pt}{0pt}
+\titlespacing{\subsection}{0pt}{5pt}{0pt}
+\titlespacing{\subsubsection}{0pt}{4pt}{0pt}
+\usepackage{tcolorbox}
+\newenvironment{block}[1]
+{ 
+\begin{tcolorbox}[%
+      colback=white,
+      colframe=sami,
+      arc=3mm,
+      title={\textbf{\sffamily#1}},
+      colbacktitle = white,
+      coltitle=sami,
+      fonttitle=\bfseries,
+      boxrule=2pt,
+      detach title,
+      before upper={\tcbtitle\vskip5pt\par}
+    ]
+    \begin{minipage}{\textwidth}}
+{\end{minipage}
+\end{tcolorbox}}
+\DeclareUnicodeCharacter{3BB}{$\lambda$}
+\definecolor{CoverBlue}{RGB}{25,79,135} \definecolor{CoverLight}{RGB}{89,155,214}
+
+\usepackage{booktabs,float}
+\definecolor{portblue}{HTML}{245F8F}
+\definecolor{rose}{HTML}{B45678}
+\definecolor{headerblue}{RGB}{229,239,248}
+\newlength{\tabspace}
+% Keep the outer cell padding inside the full table width.
+\newcommand{\reporttablewidth}[1]{%
+  \setlength{\tabcolsep}{4pt}%
+  \setlength{\tabspace}{\dimexpr\linewidth-2\tabcolsep*#1\relax}}
+\newcommand{\reporttabletop}{\specialrule{\heavyrulewidth}{0pt}{0pt}\rowcolor{headerblue}}
+\newcommand{\reporttablemid}{\specialrule{\lightrulewidth}{0pt}{3pt}}
+\counterwithin{figure}{section}
+\counterwithin{table}{section}
+\DeclareCaptionFont{reportcaption}{\normalfont\bodyspacing\normalsize}
+\captionsetup{position=top,font=reportcaption,labelfont=bf,textfont=it,
+  labelsep=newline,justification=raggedright,singlelinecheck=false,skip=6pt}
+\titleformat{name=\section,numberless}[block]{\normalfont\bfseries\centering}{}{0pt}{#1}
+\newcommand{\sourcecredit}[1]{\par\smallskip{\raggedright\normalfont\small\textit{Nguồn.} #1\par}}
+
+\setcounter{tocdepth}{2}
+\setlength{\emergencystretch}{3em}
+\setlength{\parindent}{1.27cm}
+\raggedbottom
+\renewcommand{\floatpagefraction}{.65}
+\renewcommand{\topfraction}{.9}
+\renewcommand{\bottomfraction}{.85}
+\renewcommand{\textfraction}{.09}
+\begin{document}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\refname}{Tài liệu tham khảo}
+\renewcommand{\contentsname}{Mục lục}
+\pagenumbering{arabic}
+\thispagestyle{fancy}
+{\compactspacing\input{bia}\par}
+\clearpage
+\bodyspacing
+\rightskip=0pt plus 1fil
+\parfillskip=0pt plus 1fil
+\setlength{\parindent}{1.27cm}
+\setlength{\parskip}{0pt}
+\clubpenalty=10000
+\widowpenalty=10000
+
+\input{dong-gop}
+\clearpage
+\renewcommand{\thetable}{\thesection.\arabic{table}}
+{\compactspacing\small\rightskip=0pt\tableofcontents\par}
+
+\clearpage
+\input{section/sec1_gioi_thieu}
+\clearpage
+\input{section/sec2_co_so_ly_thuyet}
+\clearpage
+\input{section/sec3_phan_tich_yeu_cau}
+\clearpage
+\input{section/sec4_kien_truc_he_thong}
+\clearpage
+\input{section/sec5_dac_ta_chi_tiet}
+\clearpage
+\input{section/sec6_cai_dat_ma_nguon}
+\clearpage
+\input{tai-lieu}
+\clearpage
+\input{phu-luc}
+\end{document}

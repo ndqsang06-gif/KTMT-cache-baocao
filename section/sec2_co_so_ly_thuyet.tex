@@ -1,0 +1,74 @@
+% !TeX root = ../main.tex
+\section{Kiến trúc của bộ nhớ Cache}
+
+\subsection{Cấu tạo Cache Line}
+
+Cache Line là đơn vị lưu trữ một block dữ liệu trong Cache. Mỗi line cần có dữ liệu và thông tin để biết nó đang chứa block nào. Các thành phần cơ bản gồm Data, Tag và Valid bit. Với thiết kế Write-Back, line thường có thêm Dirty bit để đánh dấu dữ liệu đã sửa nhưng chưa ghi trả xuống bộ nhớ cấp dưới. D-Cache của nhóm dùng Write-Through nên không cần Dirty bit \cite{s1}.
+
+\begin{figure}[htbp]
+\caption{Cấu trúc tổng quát của một Cache Line chứa K word.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-2.png}
+\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\end{figure}
+
+\begin{description}[leftmargin=1.35cm,style=nextline,itemsep=3pt]
+\item[Valid bit] Cho biết dòng có chứa một bản sao hợp lệ hay chưa. Reset xóa bit này. Khi nạp xong khối, Cache đặt Valid bằng 1.
+\item[Dirty bit] Trong Cache dùng Write-Back, bit này đánh dấu dòng đã được sửa và cần ghi trả trước khi thay thế. D-Cache của nhóm dùng Write-Through nên bỏ trường này.
+\item[Tag] Lưu phần định danh của khối đang có trong dòng. Hai khối cùng Index có thể phân biệt được nhờ Tag.
+\item[Data block] Chứa các word lấy từ bộ nhớ cấp dưới. Với cấu hình của nhóm, mỗi khối có tám word, đánh số từ 0 đến 7.
+\end{description}
+
+\subsubsection{Phân biệt khối trong RAM và dòng trong Cache}
+
+Khối (block) là một vùng địa chỉ liên tiếp ở bộ nhớ cấp dưới. Dòng (line) là vị trí trong Cache có thể chứa bản sao của khối ấy. Sau khi thay thế, vị trí vật lý của dòng vẫn giữ nguyên nhưng Tag và dữ liệu chuyển sang khối mới. Do đó, nếu chỉ biết số dòng thì chưa xác định được vùng RAM mà dòng đó đang đại diện.
+
+Một dòng chứa K word, mỗi word rộng W bit, có phần dữ liệu rộng K $\times$ W bit. Với K = 8 và W = 16, mỗi dòng lưu 128 bit dữ liệu. CPU chỉ nhận một word cho mỗi lệnh đọc. Phần còn lại của khối nằm trong Cache để phục vụ những lần truy cập khác.
+
+\subsubsection{Tại sao phải kiểm tra Valid trước khi dùng dữ liệu?}
+
+Ngay sau reset, giá trị Tag đang lưu có thể tình cờ trùng với địa chỉ cần đọc. Nếu chỉ so sánh Tag, Cache có thể trả dữ liệu cũ ngay trong lần truy cập đầu tiên. Khi đặt toàn bộ Valid về 0, nhóm loại trừ tình huống này mà không cần ghi số 0 vào từng word trong mảng dữ liệu.
+
+Valid và Dirty trả lời hai câu hỏi khác nhau. Valid cho biết có được phép dùng bản sao hay không. Trong thiết kế Write-Back, Dirty cho biết bản sao hợp lệ đó có thay đổi cần ghi về bộ nhớ cấp dưới hay không. Hình 2.1 mô tả trường hợp tổng quát. Cấu trúc thật của D-Cache nhóm chọn được trình bày ở mục 5.1.
+
+\subsection{Phân tách địa chỉ từ CPU}
+
+\begin{figure}[htbp]
+\caption{Phân tách địa chỉ từ CPU khi truy cập Cache.}
+\compactspacing\centering
+\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-3.png}
+\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\end{figure}
+
+\begin{description}[leftmargin=1.35cm,style=nextline,itemsep=3pt]
+\item[Tag] Các bit cao của địa chỉ được so với Tag của từng way hợp lệ trong set đã chọn.
+\item[Index] Chọn set để đọc đồng thời dữ liệu và thông tin nhận diện của các way. Trong Cache ánh xạ trực tiếp, Index xác định một dòng duy nhất.
+\item[Offset] Xác định vị trí byte trong khối. Khi đọc word 16 bit căn chỉnh, ba bit chọn word và bit thấp nhất luôn bằng 0.
+\end{description}
+
+Một truy cập chỉ được coi là trúng khi có way vừa có Valid bằng 1, vừa có Tag khớp. Tag không trực tiếp mã hóa số way: way trúng được xác định từ kết quả so sánh trong set. Sau đó, Offset được dùng để chọn đúng word.
+
+\subsubsection{Tìm số bit cho từng trường}
+
+Với địa chỉ theo byte, nếu một khối có B byte và Cache có S set, trong đó B và S là các lũy thừa của 2, số bit Offset và Index lần lượt bằng $\log_2$ B và $\log_2$ S. Phần còn lại của địa chỉ là Tag. Có thể kiểm tra cách chia này bằng phép chia nguyên và phép lấy dư.
+
+Với địa chỉ A, số hiệu khối là $\lfloor A/B\rfloor$. Phần dư A mod B là độ lệch byte trong khối. Lấy số hiệu khối chia tiếp cho S, phần dư cho biết set cần tra và phần nguyên là Tag. Số way không được mã hóa thành một trường riêng vì cùng một khối có thể nằm ở bất kỳ way nào trong set đó.
+
+\subsubsection{Đối chiếu ba địa chỉ}
+
+Trong cấu hình 4 set, mỗi khối dài 16 B, tăng địa chỉ thêm 2 B thường chuyển sang word tiếp theo. Tăng thêm 16 B chuyển sang khối kế tiếp. Tăng thêm 64 B đi qua đúng bốn khối, do đó Index trở về giá trị ban đầu.
+
+\begin{table}[htbp]
+\caption{Phân tách địa chỉ trong D-Cache của nhóm.}
+\compactspacing\centering\sffamily\footnotesize
+\reporttablewidth{3}
+\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}}\reporttabletop
+\textbf{Địa chỉ} & \textbf{Khối và set} & \textbf{Tag và word} \\\reporttablemid
+0x0126 & Khối 0x012, set 2 & Tag 4, word 3 \\\addlinespace[2pt]
+0x0128 & Khối 0x012, set 2 & Tag 4, word 4 \\\addlinespace[2pt]
+0x0166 & Khối 0x016, set 2 & Tag 5, word 3 \\\addlinespace[2pt]
+\bottomrule\end{tabular}
+\end{table}
+
+Nếu vừa nạp khối chứa \texttt{0x0126}, lần đọc \texttt{0x0128} có thể lấy ngay word kế bên. Với \texttt{0x0166}, bộ điều khiển vẫn tra set 2 nhưng phải tìm Tag 5. Đây là trường hợp cùng Index và cùng Offset mà dữ liệu lại thuộc hai khối khác nhau.
+

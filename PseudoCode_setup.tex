@@ -1,0 +1,53 @@
+% Cấu hình hiển thị pseudo code bằng listings
+\definecolor{classColor}{RGB}{78,201,176}
+\definecolor{stdColor}{RGB}{0,220,160}
+\definecolor{functionColor}{RGB}{188,149,0}
+\definecolor{operatorColor}{RGB}{95,95,95}
+\definecolor{lineNumberColor}{RGB}{80,110,150}
+
+\lstdefinelanguage{PseudoCode}{
+    sensitive=true,
+    morekeywords={ADT,int,string,bool,float,double,char,void,return,if,else,for,while,to,then,not,and,or,in,print,other,list,deque,queue,map,set},
+    morecomment=[l]{//},
+    morestring=[b]",
+}
+
+\lstset{
+    language=PseudoCode,
+    basicstyle=\footnotesize\ttfamily\bfseries,
+    keywordstyle=\color{blue}\bfseries,
+    commentstyle=\color{green!50!black},
+    stringstyle=\color{red},
+    numbers=left,
+    numberstyle=\tiny\color{lineNumberColor},
+    stepnumber=1,
+    numbersep=12pt,
+    xleftmargin=3.2em,
+    xrightmargin=0pt,
+    frame=single,
+    framexleftmargin=3.2em,
+    framerule=0.45pt,
+    rulecolor=\color{black},
+    backgroundcolor=\color{white},
+    breaklines=true,
+    breakatwhitespace=true,
+    columns=fullflexible,
+    keepspaces=true,
+    tabsize=4,
+    captionpos=b,
+    showstringspaces=false,
+    inputencoding=utf8,
+    extendedchars=true,
+    literate={đ}{{\dj}}1 {Đ}{{\DJ}}1 {ơ}{{\'o}}1 {Ơ}{{\'O}}1 {ư}{{\'u}}1 {Ư}{{\'U}}1,
+    escapeinside={(*@}{@*)},
+    emph={[1]ADT,int,string,bool,float,double,char,void,to,then,not,and,or,in,print,other,list,deque,queue,map,set},
+    emphstyle={[1]\color{blue}\bfseries},
+    emph={[2]std::},
+    emphstyle={[2]\color{stdColor}\bfseries},
+    emph={[3]arriveEvent,beginEvent,endEvent,main},
+    emphstyle={[3]\color{functionColor}\bfseries},
+    emph={[4]this},
+    emphstyle={[4]\color{blue}\bfseries},
+    alsoletter={.:},
+    moredelim=**[is][\color{operatorColor}]{|}{|}
+}

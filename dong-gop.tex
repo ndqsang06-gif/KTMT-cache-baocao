@@ -1,0 +1,75 @@
+\phantomsection\addcontentsline{toc}{section}{Tóm tắt đóng góp của các thành viên}
+\section*{Tóm tắt đóng góp của các thành viên}
+\renewcommand{\thetable}{M.\arabic{table}}
+Năm thành viên đóng góp ngang nhau, xếp theo thứ tự phần phụ trách.
+
+\begin{table}[htbp]
+\caption{Phân công và chấm điểm hoàn thành.}
+\compactspacing\centering\sffamily\footnotesize
+\reporttablewidth{4}
+\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.225\tabspace}>{\raggedright\arraybackslash}p{0.155\tabspace}>{\raggedright\arraybackslash}p{0.46\tabspace}>{\raggedright\arraybackslash}p{0.16\tabspace}}\reporttabletop
+\textbf{Thành viên} & \textbf{MSSV} & \textbf{Nhiệm vụ} & \textbf{Điểm hoàn thành} \\\reporttablemid
+Nguyễn Đậu Quang Sáng & 202418978 & Phần 1 và 2. Mở đầu và kiến trúc của bộ nhớ Cache & \ldots{} / 10 \\\addlinespace[2pt]
+Lưu Nguyễn Thiện Nhân & 202418957 & Phần 3. Nguyên lý hoạt động của bộ nhớ Cache & \ldots{} / 10 \\\addlinespace[2pt]
+Đặng Tiến Bách & 202418846 & Phần 4. Các phương án thiết kế Cache & \ldots{} / 10 \\\addlinespace[2pt]
+Đỗ Trung Hiếu & 202418899 & Phần 5. Thiết kế D-Cache bằng Verilog & \ldots{} / 10 \\\addlinespace[2pt]
+Phạm Lê Hồng Anh & 202418842 & Phần 6. Mô phỏng và kiểm thử & \ldots{} / 10 \\\addlinespace[2pt]
+\bottomrule\end{tabular}
+\end{table}
+
+\begingroup
+\linespread{1.18}\selectfont
+\newcommand{\tenTV}[2]{\par\addvspace{10pt}\noindent
+{\bfseries\color{sami}#1 -- #2\hfill \ldots{} / 10}\par\nobreak}
+\setlist[itemize,1]{leftmargin=1.55em,label=\textcolor{sami}{\textbullet},topsep=4pt,parsep=0pt,itemsep=2pt}
+
+\tenTV{Nguyễn Đậu Quang Sáng}{202418978}
+\begin{itemize}
+\item Soạn phần 1 và 2, trình bày nguyên nhân CPU phải chờ RAM và vai trò của D-Cache trong hệ thống.
+\item Lập bảng yêu cầu thiết kế và cách kiểm tra từng chức năng của D-Cache.
+\item Minh họa tính cục bộ theo thời gian và không gian bằng các lần đọc lặp và đọc liên tiếp trong một khối 16 B.
+\item Mô tả cấu trúc Cache Line, phân biệt chức năng của Tag, bit Valid và bit Dirty trong các chính sách ghi.
+\item Phân tích địa chỉ 16 bit. Với \texttt{0x0126}, xác định Tag bằng 4, set 2 và word 3 để làm cơ sở cho bài kiểm thử đọc trượt.
+\item Soạn slide thuyết trình và viết báo cáo cuối kỳ dựa trên nội dung của cả nhóm.
+\end{itemize}
+
+\tenTV{Lưu Nguyễn Thiện Nhân}{202418957}
+\begin{itemize}
+\item Soạn phần 3, giải thích cách kiểm tra bit Valid và so sánh Tag để xác định một truy cập trúng hay trượt.
+\item Xây dựng lưu đồ đọc, từ bước tra cứu Cache đến khi trả word cho CPU hoặc yêu cầu RAM nạp dòng mới.
+\item Xây dựng lưu đồ ghi, phân biệt trường hợp cập nhật cả Cache và RAM với trường hợp chỉ ghi xuống RAM.
+\item Tính tay chuỗi năm giao dịch gồm ba lần đọc và hai lần ghi. Kết quả dự kiến là ba lần trúng và hai lần trượt.
+\item Trình bày công thức tính AMAT và giải thích vì sao 11 chu kỳ chờ thêm tương ứng với 12 chu kỳ phục vụ một lần đọc trượt.
+\end{itemize}
+
+\clearpage
+\tenTV{Đặng Tiến Bách}{202418846}
+\begin{itemize}
+\item Soạn phần 4, lập bảng so sánh ánh xạ trực tiếp, liên kết toàn phần và liên kết tập hợp trên cùng dung lượng Cache.
+\item Minh họa cách phân chia địa chỉ và số bộ so sánh Tag cần dùng ở từng phương án.
+\item Phân tích sự khác nhau giữa FIFO, LRU và Random khi cả bốn way trong một set đều đã có dữ liệu.
+\item So sánh Write-Through với Write-Back và Write-Allocate với No-Write-Allocate theo số lần truy cập RAM và yêu cầu lưu trạng thái.
+\item Giải thích lựa chọn Cache 4 way và cách chọn dòng thay thế bằng Xorshift32 khi set đầy.
+\end{itemize}
+
+\tenTV{Đỗ Trung Hiếu}{202418899}
+\begin{itemize}
+\item Soạn phần 5, lập bảng thông số và sơ đồ phân cấp các module của D-Cache 256 B.
+\item Đặc tả chiều truyền, độ rộng và chức năng của các tín hiệu giữa CPU, D-Cache và RAM.
+\item Đối chiếu sơ đồ sáu module đường dữ liệu với mã Verilog, từ khâu tra cứu Tag đến chọn way và chọn word trả về.
+\item Mô tả hai đường ghi trong \texttt{data\_bank}, gồm nạp cả dòng 128 bit và ghi một word 16 bit mà vẫn giữ nguyên bảy word còn lại.
+\item Lập bảng chuyển trạng thái của bộ điều khiển, xác định thời điểm phát \texttt{ready}, \texttt{refill\_we} và \texttt{step\_prng}.
+\item Phân tích cách bốn bộ đếm ghi nhận mỗi giao dịch một lần trong thời gian CPU chờ RAM.
+\item Rà soát slide và báo cáo, đối chiếu các thông số, sơ đồ và kết quả mô phỏng.
+\end{itemize}
+
+\tenTV{Phạm Lê Hồng Anh}{202418842}
+\begin{itemize}
+\item Soạn phần 6, tổng hợp cấu hình mô phỏng và kết quả của 12 bộ kiểm thử chạy bằng Icarus Verilog.
+\item Đối chiếu chín kịch bản kiểm thử D-Cache ghép với RAM, gồm đọc, ghi, thay thế dòng và kiểm tra bộ đếm.
+\item Kiểm tra kết quả hai chương trình tích hợp, đối chiếu thanh ghi, nội dung RAM và các bộ đếm sau khi CPU dừng.
+\item Phân tích dạng sóng trên VaporView để giải thích lần đọc trượt tại \texttt{0x0126} và lần đọc trúng kế tiếp tại \texttt{0x0120}.
+\item Tổng hợp tám phép đo hiệu năng, đối chiếu AMAT tính từ tỷ lệ trượt với số chu kỳ đo trực tiếp trong năm bài thử nâng cao.
+\item Phân tích ảnh hưởng của kích thước miền truy cập và hiện tượng năm khối cùng tranh chấp bốn way trong một set.
+\end{itemize}
+\endgroup
