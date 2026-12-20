@@ -1,311 +1,316 @@
 % !TeX root = ../main.tex
 \section{Thiết kế D-Cache bằng Verilog}
 
+Phần này trình bày thiết kế D-Cache bằng Verilog, bao gồm cấu hình, giao tiếp, các module chức năng và cơ chế điều khiển. Thiết kế hỗ trợ đọc/ghi khi Cache Hit/Miss, nạp và thay thế Line, đồng thời giao tiếp với CPU và RAM theo chính sách đã chọn.
+
+Hệ thống sử dụng địa chỉ 16~bit theo đơn vị byte và truy cập word 16~bit với yêu cầu căn chỉnh phù hợp. Phạm vi thực hiện giới hạn ở hệ thống đơn nhân với D-Cache một cấp kết nối trực tiếp với RAM, không xét vấn đề Cache coherency. CPU và RAM chỉ được mô tả ở mức cần thiết để minh họa hoạt động của Cache.
+
 \subsection{Thông số kiến trúc của D-Cache}
 
-Nhóm lựa chọn cấu hình sau để dễ theo dõi từng lần nạp và thay thế line trên dạng sóng \cite{s4}.
+\subsubsection{Bảng thông số}
 
-\begin{table}[htbp]
-\caption{Thông số kiến trúc của D-Cache.}
-\compactspacing\centering\sffamily\footnotesize
+\begin{table}[H]
+\caption{Thông số kiến trúc của D-Cache.}\label{tab:cache_params}
+\compactspacing\centering\sffamily\small
 \reporttablewidth{2}
 \renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.36\tabspace}>{\raggedright\arraybackslash}p{0.64\tabspace}}\reporttabletop
-\textbf{Thông số} & \textbf{Giá trị} \\\reporttablemid
-Độ rộng địa chỉ CPU & 16 bit, địa chỉ theo byte \\\addlinespace[2pt]
-Không gian địa chỉ RAM & 65536 B = 64 KiB \\\addlinespace[2pt]
-Độ rộng word & 16 bit = 2 B \\\addlinespace[2pt]
-Số set $\times$ số way & 4 $\times$ 4 \\\addlinespace[2pt]
-Số word trên line & 8 \\\addlinespace[2pt]
-Kích thước dữ liệu một line & 128 bit = 16 B \\\addlinespace[2pt]
-Tổng số line & 16 \\\addlinespace[2pt]
-Dung lượng dữ liệu Cache & 4 $\times$ 4 $\times$ 16 = 256 B \\\addlinespace[2pt]
-Chính sách thay thế & Way invalid trước; Xorshift32 khi set đầy \\\addlinespace[2pt]
-Chính sách ghi & Write-Through, No-Write-Allocate \\\addlinespace[2pt]
-Read Hit & 1 chu kỳ \\\addlinespace[2pt]
-Độ trễ RAM chuẩn trong mô phỏng & 10 chu kỳ \\\addlinespace[2pt]
+\textbf{Thành phần} & \textbf{Giá trị} \\\reporttablemid
+Độ rộng địa chỉ & 16 bit \\\addlinespace[2pt]
+Không gian địa chỉ RAM & $2^{16}$ byte = 64 KB \\\addlinespace[2pt]
+Số lượng Set & 4 \\\addlinespace[2pt]
+Số Way trên mỗi Set & 4 \\\addlinespace[2pt]
+Tổng số Cache Line & 16 \\\addlinespace[2pt]
+Số word trên mỗi Line & 8 word \\\addlinespace[2pt]
+Độ rộng một word & 16 bit \\\addlinespace[2pt]
+Kích thước một Line & 128 bit = 16 B \\\addlinespace[2pt]
+Dung lượng data Cache & 256 B \\\addlinespace[2pt]
+Cách tổ chức Cache & 4-way Set-Associative \\\addlinespace[2pt]
+Chính sách thay thế & Ưu tiên Way invalid, sau đó Random \\\addlinespace[2pt]
+Chính sách Write Hit & Write-Through \\\addlinespace[2pt]
+Chính sách Write Miss & No-Write-Allocate \\\addlinespace[2pt]
+Độ trễ Read Hit & 1 chu kỳ \\\addlinespace[2pt]
+Độ trễ truy cập RAM & 10 chu kỳ \\
 \bottomrule\end{tabular}
 \end{table}
 
-\begin{figure}[htbp]
-\caption{Phân tách các trường của địa chỉ 16 bit.}
+\textbf{Cơ sở lựa chọn cấu hình:}
+\begin{itemize}
+    \item \textbf{Cache 4-way, 4 set, line 16 B:} Dung lượng nhỏ, thuận tiện mô phỏng, kiểm thử và quan sát waveform; minh họa cache hit, miss, conflict miss và thay thế dữ liệu.
+    \item \textbf{Random replacement:} Có cách triển khai đơn giản, giúp giảm độ phức tạp trong thiết kế và mô phỏng so với LRU và FIFO.
+    \item \textbf{Write-Through:} Đảm bảo RAM được cập nhật ngay sau mỗi thao tác ghi thành công, không cần sử dụng dirty bit.
+    \item \textbf{No-Write-Allocate:} Khi xảy ra Write Miss, dữ liệu được ghi trực tiếp xuống RAM mà không cần nạp Cache Line vào Cache.
+\end{itemize}
+
+\subsubsection{Cấu trúc Cache Line}
+
+Mỗi Cache Line gồm có Valid bit, Tag và Data block 128~bit:
+
+\begin{figure}[H]
+\caption{Cấu trúc một Cache Line và phân chia các word trong khối Data.}\label{fig:cache_line_struct}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-11.png}
-\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\includegraphics[width=.75\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-12.png}
 \end{figure}
 
-\begin{figure}[htbp]
-\caption{Cấu trúc một Cache Line và tám word trong khối dữ liệu.}
+Để thuận tiện cho việc thiết kế RTL, thông tin điều khiển (Valid bit và Tag) được lưu trữ riêng với Data block trong hai cấu trúc độc lập.
+
+\subsubsection{Phân tách địa chỉ}
+
+Để phù hợp với cấu trúc Cache Line, địa chỉ 16~bit được phân chia thành các trường:
+
+\begin{figure}[H]
+\caption{Cấu trúc phân tách các trường của địa chỉ 16 bit.}\label{fig:address_breakdown}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-12.png}
-\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\includegraphics[width=.75\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-11.png}
 \end{figure}
 
-Dung lượng 256 B chỉ tính phần dữ liệu. Mỗi line còn có 10 bit Tag và 1 bit Valid, tổng cộng 176 bit cho 16 line.
-
-Hai bit Index chọn một trong bốn set. Ba bit Word Offset chọn một trong tám word. Byte Offset bằng 0 đối với các yêu cầu hợp lệ vì hệ thống chỉ truy cập word 16 bit căn chỉnh.
-
-Ví dụ, địa chỉ \texttt{0x0126} có Tag = 4, Index = 2, Word Offset = 3 và Byte Offset = 0. Block tương ứng bắt đầu tại \texttt{0x0120}; các word nằm ở địa chỉ từ \texttt{0x0120} đến \texttt{0x012E}, cách nhau 2 byte. Với dữ liệu chuẩn \texttt{0x1111, 0x2222, \ldots{}, 0x8888}, word tại \texttt{0x0126} phải là \texttt{0x4444}.
-
-Khi chuyển địa chỉ này sang tín hiệu RTL, \texttt{address[15:6]} chứa Tag, \texttt{address[5:4]} chọn set và \texttt{address[3:1]} chọn word. Bit thấp nhất \texttt{address[0]} bằng 0. Giá trị \texttt{0x0126} viết theo từng trường là \texttt{0000000100 | 10 | 011 | 0}. Cách tách này giúp nhóm tính trước các tín hiệu cần quan sát trong bài kiểm tra đọc trượt.
-
-Không gian RAM có 65 536 byte, tương ứng 4096 khối. D-Cache chỉ lưu được 16 khối cùng lúc. Mỗi set có thể nhận 1024 khối khác Tag nhưng chỉ giữ bốn khối tại một thời điểm. Đây là lý do cần trường Tag rộng 10 bit dù chỉ số way chỉ cần hai bit.
+\begin{itemize}
+    \item \texttt{Tag} (bit 15--6): Xác định Way chứa dữ liệu cần truy cập trong Set đã chọn.
+    \item \texttt{Index} (bit 5--4): Gồm 2 bit, tạo ra 4 giá trị khác nhau, tương ứng với 4 Set của Cache.
+    \item \texttt{Offset} (bit 3--0): Gồm 4 bit, xác định vị trí dữ liệu trong Cache Line 16~B, bao gồm:
+          \begin{itemize}
+              \item \texttt{Word\_Offset} (bit 3--1): Chọn một trong 8 word của Line.
+              \item \texttt{Byte\_Offset} (bit 0): Luôn bằng 0 do hệ thống chỉ hỗ trợ truy cập word 16~bit có căn chỉnh. Vì vậy, địa chỉ truy cập luôn chia hết cho 2.
+          \end{itemize}
+\end{itemize}
 
 \subsection{Mô hình phân cấp module của hệ thống}
 
-Hệ thống gồm CPU 16 bit, D-Cache và mô hình RAM. CPU có tổ chức Harvard để tách đường lệnh và đường dữ liệu; nhóm tham khảo thiết kế CPU trong dự án \texttt{Verilog-Harvard-CPU} \cite{s5}. Trọng tâm báo cáo là D-Cache và cách ghép nối, không xem toàn bộ CPU tham khảo là phần do nhóm tự xây dựng từ đầu.
+Hệ thống được phân thành các module, mỗi module đảm nhiệm một khối chức năng riêng.
 
-\begin{figure}[htbp]
-\caption{Sơ đồ phân cấp các module trong hệ thống.}
+\begin{figure}[H]
+\caption{Sơ đồ phân cấp các module trong hệ thống.}\label{fig:module_hierarchy}
 \compactspacing\centering
 \includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-13.png}
-\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
 \end{figure}
 
-Trong D-Cache, đường dữ liệu và bộ điều khiển được tách riêng. Cách chia này giúp kiểm tra từng phần trước khi ghép nối.
-
-\begin{table}[htbp]
-\caption{Chức năng các module trong thiết kế D-Cache.}
-\compactspacing\centering\sffamily\footnotesize
+\begin{table}[H]
+\caption{Chức năng các module trong thiết kế D-Cache.}\label{tab:system_modules}
+\compactspacing\centering\sffamily\small
 \reporttablewidth{2}
 \renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.36\tabspace}>{\raggedright\arraybackslash}p{0.64\tabspace}}\reporttabletop
-\textbf{Module} & \textbf{Vai trò} \\\reporttablemid
-dcache & Ghép các khối trong D-Cache, cung cấp giao tiếp CPU và RAM \\\addlinespace[2pt]
-cache\_\allowbreak{}ctrl & Điều khiển FSM, phát yêu cầu RAM và tín hiệu hoàn tất \\\addlinespace[2pt]
-cache\_\allowbreak{}datapath & Kết nối lưu trữ, tra Tag, chọn và cập nhật dữ liệu \\\addlinespace[2pt]
-tag\_\allowbreak{}valid\_\allowbreak{}array & Lưu Tag và Valid của 16 line \\\addlinespace[2pt]
-data\_\allowbreak{}bank & Lưu dữ liệu; hỗ trợ nạp cả line hoặc ghi một word \\\addlinespace[2pt]
-hit\_\allowbreak{}logic & So sánh Tag của bốn way và xác định way trúng \\\addlinespace[2pt]
-word\_\allowbreak{}select & Chọn word từ Cache hoặc dữ liệu refill \\\addlinespace[2pt]
-word\_\allowbreak{}write\_\allowbreak{}port & Giải mã word cần ghi và tạo tín hiệu cho phép ghi \\\addlinespace[2pt]
-replace\_\allowbreak{}sel & Sinh chỉ số way thay thế bằng Xorshift32 \\\addlinespace[2pt]
-stats\_\allowbreak{}counter & Đếm số yêu cầu đọc, ghi, hit và miss \\\addlinespace[2pt]
+\textbf{Module} & \textbf{Chức năng} \\\reporttablemid
+\texttt{dcache} & Module cấp cao của D-Cache, kết nối bộ điều khiển, datapath và thực hiện giao tiếp với RAM. \\\addlinespace[2pt]
+\texttt{cache\_ctrl} & Điều khiển FSM, xử lý Cache Hit/Miss, truyền các tín hiệu đọc/ghi đến RAM. \\\addlinespace[2pt]
+\texttt{cache\_datapath} & Kết nối các khối lưu trữ, so sánh Tag, chọn dữ liệu, ghi Word và chọn Way thay thế. \\\addlinespace[2pt]
+\texttt{tag\_valid\_array} & Lưu Tag và Valid bit của 4 Set $\times$ 4 Way; cập nhật metadata khi nạp Line. \\\addlinespace[2pt]
+\texttt{data\_bank} & Lưu dữ liệu của các Cache Line 128 bit. \\\addlinespace[2pt]
+\texttt{hit\_logic} & So sánh Tag, phát hiện Cache Hit/Miss và xác định Way chứa dữ liệu phù hợp. \\\addlinespace[2pt]
+\texttt{word\_select} & Chọn Way, chọn Word trong Cache Line và chuyển tiếp dữ liệu từ RAM khi nạp Line hoàn tất. \\\addlinespace[2pt]
+\texttt{word\_write\_port} & Giải mã vị trí Word cần ghi và tạo tín hiệu cho phép ghi đến Way tương ứng. \\\addlinespace[2pt]
+\texttt{replace\_sel} & Sinh lựa chọn Way thay thế ngẫu nhiên khi Set đã đầy. \\\addlinespace[2pt]
+\texttt{stats\_counter} & Đếm số lượt đọc, ghi, Cache Hit/Miss, hỗ trợ kiểm thử. \\
 \bottomrule\end{tabular}
 \end{table}
 
-Các sơ đồ giao tiếp trong phần này dùng tên cổng và độ rộng bus theo mã Verilog trong thư mục \path{Code/system/dcache/}.
+Các module nằm ngoài D-Cache chỉ đóng vai trò tạo môi trường tích hợp và kiểm thử. \texttt{system} là module tích hợp cao nhất, kết nối CPU, D-Cache và RAM thành một hệ thống hoàn chỉnh. Module \texttt{cpu} là CPU 16 bit, thiết kế theo kiến trúc Harvard, tạo ra các yêu cầu đọc/ghi dữ liệu và trao đổi dữ liệu với D-Cache. Module \texttt{ram\_model} mô phỏng RAM 64 KB, cung cấp Cache Line và tiếp nhận dữ liệu ghi từ D-Cache.
+
+Các module này được giản lược ở mức cần thiết để phục vụ việc kiểm thử thiết kế D-Cache. Tên module trong RTL tương ứng với tên module trong sơ đồ.
 
 \subsection{Cấu trúc kết nối và giao tiếp của D-Cache}
 
-\subsubsection{Các tín hiệu phía CPU}
+\subsubsection{Giao tiếp với CPU}
 
-CPU gửi \texttt{address[15:0]}, \texttt{write\_\allowbreak{}data[15:0]} cùng tín hiệu \texttt{read\_\allowbreak{}enable} hoặc \texttt{write\_\allowbreak{}enable}. Cache trả \texttt{data\_\allowbreak{}out[15:0]} khi đọc và báo \texttt{ready} khi giao dịch hoàn tất. Hai yêu cầu đọc và ghi không được bật đồng thời trong giao thức sử dụng bình thường \cite{s4}.
-
-\begin{table}[htbp]
-\caption{Các tín hiệu giao tiếp giữa D-Cache và CPU.}
-\compactspacing\centering\sffamily\footnotesize
+\begin{table}[H]
+\caption{Các tín hiệu giao tiếp giữa D-Cache và CPU.}\label{tab:cpu_interface}
+\compactspacing\centering\sffamily\small
 \reporttablewidth{4}
 \renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.21\tabspace}>{\raggedright\arraybackslash}p{0.12\tabspace}>{\raggedright\arraybackslash}p{0.13\tabspace}>{\raggedright\arraybackslash}p{0.54\tabspace}}\reporttabletop
 \textbf{Tín hiệu} & \textbf{Hướng} & \textbf{Độ rộng (bit)} & \textbf{Chức năng} \\\reporttablemid
-clk & Input & 1 & Tín hiệu xung clock đồng bộ hệ thống \\\addlinespace[2pt]
-rst\_\allowbreak{}n & Input & 1 & Tín hiệu reset tích cực mức thấp \\\addlinespace[2pt]
-address & Input & 16 & Địa chỉ của dữ liệu cần truy cập \\\addlinespace[2pt]
-write\_\allowbreak{}data & Input & 16 & Dữ liệu cần ghi vào bộ nhớ \\\addlinespace[2pt]
-data\_\allowbreak{}out & Output & 16 & Dữ liệu trả về cho CPU \\\addlinespace[2pt]
-read\_\allowbreak{}enable & Input & 1 & Tín hiệu yêu cầu đọc dữ liệu \\\addlinespace[2pt]
-write\_\allowbreak{}enable & Input & 1 & Tín hiệu yêu cầu ghi dữ liệu \\\addlinespace[2pt]
-ready & Output & 1 & Báo hiệu hoàn tất truy cập bộ nhớ \\\addlinespace[2pt]
+\texttt{clk} & Input & 1 & Tín hiệu xung clock đồng bộ hệ thống \\\addlinespace[2pt]
+\texttt{rst\_n} & Input & 1 & Tín hiệu reset tích cực mức thấp \\\addlinespace[2pt]
+\texttt{address} & Input & 16 & Địa chỉ của dữ liệu cần truy cập \\\addlinespace[2pt]
+\texttt{write\_data} & Input & 16 & Dữ liệu cần ghi vào bộ nhớ \\\addlinespace[2pt]
+\texttt{data\_out} & Output & 16 & Dữ liệu trả về cho CPU \\\addlinespace[2pt]
+\texttt{read\_enable} & Input & 1 & Tín hiệu yêu cầu đọc dữ liệu \\\addlinespace[2pt]
+\texttt{write\_enable} & Input & 1 & Tín hiệu yêu cầu ghi dữ liệu \\\addlinespace[2pt]
+\texttt{ready} & Output & 1 & Báo hiệu hoàn tất truy cập bộ nhớ \\
 \bottomrule\end{tabular}
 \end{table}
 
-Tất cả các hướng trong hai bảng giao tiếp được xét từ phía D-Cache. Khi đọc, CPU quan tâm đến \texttt{data\_\allowbreak{}out} tại thời điểm \texttt{ready} được bật. Khi ghi, \texttt{ready} xác nhận giao dịch đã hoàn thành. Tín hiệu \texttt{rst\_\allowbreak{}n} tích cực ở mức thấp đưa Cache về trạng thái khởi tạo.
+\subsubsection{Giao tiếp với RAM}
 
-\subsubsection{Các tín hiệu phía RAM}
-
-Ở phía RAM, thao tác đọc dùng \texttt{ram\_\allowbreak{}address[11:0]} để chọn block và nhận \texttt{ram\_\allowbreak{}data[127:0]}. Thao tác ghi dùng địa chỉ byte \texttt{ram\_\allowbreak{}waddr[15:0]} và dữ liệu word \texttt{ram\_\allowbreak{}wdata[15:0]}. Tín hiệu \texttt{ram\_\allowbreak{}ready} xác nhận RAM đã hoàn tất. Địa chỉ block đọc được hình thành từ địa chỉ CPU sau khi bỏ bốn bit Offset.
-
-\begin{table}[htbp]
-\caption{Các tín hiệu giao tiếp giữa D-Cache và RAM.}
-\compactspacing\centering\sffamily\footnotesize
+\begin{table}[H]
+\caption{Các tín hiệu giao tiếp giữa D-Cache và RAM.}\label{tab:ram_interface}
+\compactspacing\centering\sffamily\small
 \reporttablewidth{4}
 \renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.21\tabspace}>{\raggedright\arraybackslash}p{0.12\tabspace}>{\raggedright\arraybackslash}p{0.13\tabspace}>{\raggedright\arraybackslash}p{0.54\tabspace}}\reporttabletop
 \textbf{Tín hiệu} & \textbf{Hướng} & \textbf{Độ rộng (bit)} & \textbf{Chức năng} \\\reporttablemid
-ram\_\allowbreak{}read & Output & 1 & Yêu cầu đọc một block dữ liệu \\\addlinespace[2pt]
-ram\_\allowbreak{}address & Output & 12 & Địa chỉ của block trong RAM \\\addlinespace[2pt]
-ram\_\allowbreak{}data & Input & 128 & Dữ liệu block trả về từ RAM \\\addlinespace[2pt]
-ram\_\allowbreak{}write & Output & 1 & Yêu cầu ghi một word \\\addlinespace[2pt]
-ram\_\allowbreak{}waddr & Output & 16 & Địa chỉ ghi word trong RAM \\\addlinespace[2pt]
-ram\_\allowbreak{}wdata & Output & 16 & Dữ liệu ghi vào RAM \\\addlinespace[2pt]
-ram\_\allowbreak{}ready & Input & 1 & RAM báo thao tác hoàn tất \\\addlinespace[2pt]
+\texttt{ram\_read} & Output & 1 & Yêu cầu đọc một block dữ liệu \\\addlinespace[2pt]
+\texttt{ram\_address} & Output & 12 & Địa chỉ của block trong RAM \\\addlinespace[2pt]
+\texttt{ram\_data} & Input & 128 & Dữ liệu block trả về từ RAM \\\addlinespace[2pt]
+\texttt{ram\_write} & Output & 1 & Yêu cầu ghi một word \\\addlinespace[2pt]
+\texttt{ram\_waddr} & Output & 16 & Địa chỉ ghi word trong RAM \\\addlinespace[2pt]
+\texttt{ram\_wdata} & Output & 16 & Dữ liệu ghi cần ghi vào RAM \\\addlinespace[2pt]
+\texttt{ram\_ready} & Input & 1 & RAM báo thao tác hoàn tất \\
 \bottomrule\end{tabular}
 \end{table}
 
-Với cùng địa chỉ CPU \texttt{0x0126}, đường đọc khối đưa giá trị \texttt{0x012} lên \texttt{ram\_\allowbreak{}address}, còn đường ghi word đưa nguyên \texttt{0x0126} lên \texttt{ram\_\allowbreak{}waddr}. Đường đọc bỏ bốn bit thấp vì RAM trả về cả 16 byte. Đường ghi cần giữ vị trí để biết phải sửa word nào trong khối. Nếu truyền nhầm địa chỉ đầu khối khi ghi, word 0 sẽ bị thay đổi thay cho word 3.
+\subsubsection{Sơ đồ liên kết D-Cache với CPU và RAM}
 
-\subsubsection{Trình tự bắt tay giữa ba khối}
-
-Các yêu cầu phải được giữ ổn định theo quy tắc bắt tay của thiết kế trong thời gian chờ. Cache không được báo hoàn tất chỉ vì đã gửi yêu cầu xuống RAM. Điểm này đặc biệt quan trọng với Write-Through: việc cập nhật word trong Cache chưa đủ để kết thúc giao dịch nếu RAM chưa xác nhận.
-
-\begin{figure}[htbp]
-\caption{Sơ đồ khối và luồng xử lý dữ liệu giữa CPU, D-Cache và RAM.}
+\begin{figure}[H]
+\caption{Sơ đồ khối và luồng xử lý dữ liệu giữa CPU, D-Cache và RAM.}\label{fig:cpu_dcache_ram}
 \compactspacing\centering
 \includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-14.png}
-\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
 \end{figure}
 
-Một lượt đọc trúng chỉ sử dụng giao tiếp phía CPU. Trong lượt đọc trượt, \texttt{ram\_\allowbreak{}ready} cho biết khi nào khối trên \texttt{ram\_\allowbreak{}data} đã có thể được sử dụng. Bộ điều khiển lúc này cho phép nạp dòng và trả word. Với lượt ghi, \texttt{ram\_\allowbreak{}ready} báo RAM đã xử lý xong dữ liệu. Hai tín hiệu \texttt{ready} và \texttt{ram\_\allowbreak{}ready} phục vụ hai phía khác nhau nên không thể nối trực tiếp trong mọi trường hợp.
+Trong sơ đồ:
+\begin{itemize}
+    \item CPU gửi địa chỉ, yêu cầu đọc/ghi và dữ liệu cần ghi đến D-Cache.
+    \item D-Cache trả dữ liệu đọc và tín hiệu \texttt{ready} về CPU khi hoàn tất việc truy cập.
+    \item Khi đọc và Cache Miss, D-Cache gửi yêu cầu đọc cùng địa chỉ Line đến RAM.
+    \item Khi thực hiện ghi, D-Cache gửi địa chỉ word và dữ liệu ghi xuống RAM theo chính sách Write-Through.
+    \item Khi xảy ra Write Miss, D-Cache ghi trực tiếp dữ liệu xuống RAM và không nạp Cache Line tương ứng theo chính sách No-Write-Allocate.
+    \item Không bật đồng thời \texttt{read\_enable} và \texttt{write\_enable}.
+    \item RAM trả về một Line dữ liệu qua \texttt{ram\_data} hoặc xác nhận thao tác truy cập đã hoàn tất qua \texttt{ram\_ready}.
+\end{itemize}
 
 \subsection{Thiết kế Cache Datapath}
 
-\subsubsection{Mảng Tag và Valid}
+\subsubsection{Module \texttt{tag\_valid\_array}}
 
-\texttt{tag\_\allowbreak{}valid\_\allowbreak{}array} đọc Tag và Valid của cả bốn way tại set được chọn. Khi reset, các Valid bit về 0, khiến dữ liệu cũ không còn được sử dụng. \texttt{data\_\allowbreak{}bank} không cần xóa toàn bộ dữ liệu để đạt mục đích này vì tính hợp lệ do Valid quyết định.
+Với mỗi giá trị \texttt{index}, module đọc đồng thời Tag và Valid bit của cả 4 Way trong Set tương ứng, rồi xuất qua \texttt{tag\_bank} và \texttt{valid\_bank}. Khi \texttt{rst\_n = 0}, toàn bộ Valid bit được xóa. Khi \texttt{refill\_we = 1} tại cạnh lên của \texttt{clk}, module ghi \texttt{addr\_tag} vào way \texttt{refill\_way} của set \texttt{index} và đặt Valid bit tương ứng lên 1, xác nhận Cache Line vừa được nạp đã hợp lệ.
 
-Khi \texttt{index} chọn một set, bốn Tag và bốn bit hợp lệ được đưa ra trên \texttt{tag\_\allowbreak{}bank} và \texttt{valid\_\allowbreak{}bank}. Tại cạnh lên của clock, nếu \texttt{refill\_\allowbreak{}we = 1}, module ghi \texttt{addr\_\allowbreak{}tag} vào vị trí do \texttt{index} và \texttt{refill\_\allowbreak{}way} xác định rồi đặt Valid tương ứng. Ba way còn lại và các set khác phải được giữ nguyên \cite{s4}.
-
-\begin{figure}[htbp]
-\caption{Đọc và cập nhật thông tin trong tag\_\allowbreak{}valid\_\allowbreak{}array.}
+\begin{figure}[H]
+\caption{Sơ đồ hoạt động của module \texttt{tag\_valid\_array}.}\label{fig:tag_valid_array}
 \compactspacing\centering
 \includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-5.pdf}
-\sourcecredit{Nhóm vẽ từ mã Verilog của D-Cache~\cite{s9}.}
 \end{figure}
 
-\subsubsection{Mảng dữ liệu data\_bank}
+\subsubsection{Module \texttt{data\_bank}}
 
-Mảng dữ liệu gồm 4 $\times$ 4 dòng, mỗi dòng rộng 128 bit. Khi đọc, cả bốn dòng của set được đưa ra đồng thời để mạch chọn có thể sử dụng ngay kết quả so sánh Tag. Khi nạp, dữ liệu mới thay toàn bộ 128 bit của way đã chọn. Khi ghi trúng, phạm vi ghi thu hẹp xuống 16 bit.
+Mảng dữ liệu gồm 4 Set $\times$ 4 Way. Module đọc đồng thời 4 Line tại Set được chọn. Khi nạp Line, module ghi 128~bit vào Way do \texttt{refill\_way} chọn; khi Write Hit, module chỉ cập nhật word được chọn nếu \texttt{way\_we[w]} và \texttt{word\_mask[k]} cùng bật. Các word khác được giữ nguyên. Mảng dữ liệu không cần reset vì tính hợp lệ của Line do \texttt{tag\_valid\_array} quản lý.
 
-Hai mảng Tag và dữ liệu phải được cập nhật cùng vị trí trong lượt nạp. Chẳng hạn, nếu Tag được ghi vào way 2 nhưng dữ liệu lại ghi vào way 1, lần đọc sau vẫn có thể báo hit mà trả sai word. Đó là lý do bài kiểm tra đường dữ liệu phải so sánh cả tám word sau khi nạp một line.
-
-\begin{figure}[htbp]
-\caption{Hai đường ghi cả dòng và ghi từng word trong data\_\allowbreak{}bank.}
+\begin{figure}[H]
+\caption{Sơ đồ hoạt động của module \texttt{data\_bank}.}\label{fig:data_bank}
 \compactspacing\centering
 \includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-6.pdf}
-\sourcecredit{Nhóm vẽ từ mã Verilog của D-Cache~\cite{s9}.}
 \end{figure}
 
-\subsubsection{Phát hiện trúng và mã hóa way}
+\subsubsection{Module \texttt{hit\_logic}}
 
-Mỗi bit của \texttt{hit[3:0]} cho biết kết quả kiểm tra một way. Điều kiện tại way w là \texttt{valid[w] \&\& (tag[w] == addr\_\allowbreak{}tag)}. Bộ điều khiển lấy phép OR của bốn kết quả để tạo \texttt{cache\_\allowbreak{}hit}. Nếu chỉ way 2 thỏa mãn, vector hit là \texttt{0100} và \texttt{way\_\allowbreak{}sel} bằng \texttt{10} ở hệ nhị phân. Nếu vector bằng 0 thì không sử dụng mã way để trả dữ liệu Cache.
+Module sử dụng một khối so sánh tag song song cho 4 Way, tạo \texttt{hit[3:0]} và mã hóa Way trúng thành \texttt{way\_sel[1:0]}.
 
-\begin{figure}[htbp]
-\caption{So sánh Tag và xác định way trúng trong hit\_\allowbreak{}logic.}
+\begin{figure}[H]
+\caption{Sơ đồ hoạt động của module \texttt{hit\_logic}.}\label{fig:hit_logic}
 \compactspacing\centering
 \includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-7.pdf}
-\sourcecredit{Nhóm vẽ từ mã Verilog của D-Cache~\cite{s9}.}
 \end{figure}
 
-\subsubsection{Chọn dữ liệu trả về bằng word\_select}
+\subsubsection{Module \texttt{word\_select}}
+Module chọn một trong 4 Way và một trong 8 word 16~bit của Line đầu vào. Khi Read Miss, \texttt{word\_off} chọn word cần thiết trực tiếp từ \texttt{refill\_data} qua đường bypass mà không cần đọc lại Cache. Tín hiệu \texttt{sel\_refill} chọn \texttt{refill\_word} hoặc \texttt{cache\_word} để đưa ra \texttt{data\_out}.
 
-Khi đọc trúng, bộ chọn thứ nhất lấy một trong bốn dòng 128 bit theo \texttt{way\_\allowbreak{}sel}. Bộ chọn thứ hai dùng ba bit \texttt{word\_\allowbreak{}off} để lấy một trong tám word. Kết quả của đường này là \texttt{cache\_\allowbreak{}word}.
-
-Khi đọc trượt, đường thứ hai lấy \texttt{refill\_\allowbreak{}word} trực tiếp từ \texttt{refill\_\allowbreak{}data} theo cùng chỉ số word. Tín hiệu \texttt{sel\_\allowbreak{}refill} chọn đường này khi RAM trả dữ liệu. Nhờ vậy, ở giao dịch đầu tiên tại \texttt{0x0126}, CPU có thể nhận word 3 ngay lúc hoàn tất nạp khối, không phải phát lại yêu cầu.
-
-\begin{figure}[htbp]
-\caption{Chọn word từ Cache hoặc trực tiếp từ khối RAM vừa trả.}
+\begin{figure}[H]
+\caption{Sơ đồ hoạt động của module \texttt{word\_select}.}\label{fig:word_select}
 \compactspacing\centering
 \includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-8.pdf}
-\sourcecredit{Nhóm vẽ từ mã Verilog của D-Cache~\cite{s9}.}
 \end{figure}
 
-\subsubsection{Giải mã vị trí ghi bằng word\_write\_port}
+\subsubsection{Module \texttt{word\_write\_port}}
 
-Khi ghi trúng, \texttt{word\_\allowbreak{}write\_\allowbreak{}port} tạo mặt nạ chọn đúng word. Chỉ way trúng và word được chọn bị thay đổi; bảy word còn lại phải giữ nguyên. Khi ghi trượt, không phát thao tác cập nhật dữ liệu Cache. Đây là điều kiện cần kiểm tra để bảo đảm chính sách No-Write-Allocate hoạt động đúng.
+Module giải mã \texttt{word\_off} thành \texttt{word\_mask} để xác định word cần cập nhật.
+Khi Write Hit, chỉ Way trúng và word được chọn mới được ghi; các word còn lại giữ nguyên.
 
-Cụ thể, \texttt{word\_\allowbreak{}off = 3} cho mặt nạ tám bit \texttt{00001000}. Nếu way 2 trúng, tín hiệu cho phép ghi theo way là \texttt{0100} khi yêu cầu ghi được bật. Chỉ phần tử tại giao của hai lựa chọn này nhận dữ liệu mới. Khi ghi trượt, cả bốn bit cho phép ghi way đều bằng 0 dù mạch giải mã word vẫn có đầu ra.
-
-\begin{figure}[htbp]
-\caption{Giải mã word\_\allowbreak{}mask và tạo tín hiệu cho phép ghi theo way.}
+\begin{figure}[H]
+\caption{Sơ đồ hoạt động của module \texttt{word\_write\_port}.}\label{fig:word_write_port}
 \compactspacing\centering
 \includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-9.pdf}
-\sourcecredit{Nhóm vẽ từ mã Verilog của D-Cache~\cite{s9}.}
 \end{figure}
 
-\subsubsection{Chọn dòng thay thế bằng replace\_sel}
+\subsubsection{Module \texttt{replace\_sel}}
 
-Khi nạp khối, bộ điều khiển chọn way chưa hợp lệ có chỉ số nhỏ nhất. Nếu cả set đã đầy, khối \texttt{replace\_\allowbreak{}sel} cung cấp hai bit chọn way. Bộ sinh Xorshift32 chỉ tiến một bước khi thực sự cần thay thế \cite{s4}.
+Module \texttt{replace\_sel} sinh \texttt{victim[1:0]} bằng Xorshift32. Nếu Set còn Way invalid, hệ thống ưu tiên Way invalid đầu tiên theo thứ tự Way 0 đến Way 3; chỉ khi Set đầy mới dùng \texttt{victim} để thay thế.
 
-\begin{figure}[htbp]
-\caption{Hoạt động của module replace\_\allowbreak{}sel.}
+\begin{figure}[H]
+\caption{Sơ đồ hoạt động của module \texttt{replace\_sel}.}\label{fig:replace_sel}
 \compactspacing\centering
 \includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-10.pdf}
-\sourcecredit{Nhóm vẽ từ mã Verilog của D-Cache~\cite{s9}.}
 \end{figure}
-
-Theo sơ đồ thiết kế \cite{s4}, thanh ghi 32 bit được khởi tạo bằng \texttt{32'h1}. Hai bit thấp tạo \texttt{victim[1:0]}. Khi có xung \texttt{step\_\allowbreak{}prng}, bộ sinh thực hiện lần lượt phép XOR với giá trị dịch trái 13 bit, dịch phải 17 bit và dịch trái 5 bit. Mỗi bước sử dụng kết quả 32 bit của bước trước.
-
-Nếu \texttt{valid\_\allowbreak{}bank = 1010}, các way 0 và 2 đều còn trống. Bộ điều khiển chọn way 0 theo thứ tự ưu tiên và giữ nguyên trạng thái bộ sinh. Chỉ khi cả bốn bit bằng 1 và cần nạp khối mới, giá trị victim mới được sử dụng. Giữ nguyên bộ sinh trong các chu kỳ chờ giúp một giao dịch chỉ làm thay đổi trạng thái giả ngẫu nhiên một lần.
 
 \subsection{Thiết kế Cache Controller}
 
-\subsubsection{Nhận yêu cầu tại STATE\_IDLE}
+FSM của hệ thống được \texttt{cache\_ctrl} điều khiển thông qua 3 trạng thái:
+\begin{itemize}
+    \item \texttt{STATE\_IDLE}: Trạng thái chờ, sẵn sàng nhận yêu cầu đọc/ghi mới và kiểm tra Cache Hit/Miss.
+    \item \texttt{STATE\_MISS\_WAIT}: Đang chờ RAM trả về một Cache Line sau khi xảy ra Read Miss.
+    \item \texttt{STATE\_WT\_WRITE}: Đang chờ RAM hoàn tất thao tác ghi Write-Through.
+\end{itemize}
 
-Đây là trạng thái ban đầu của bộ điều khiển. Nếu chưa có yêu cầu, FSM giữ nguyên và không phát giao dịch xuống RAM. Khi đọc trúng, mạch chọn \texttt{cache\_\allowbreak{}word}, bật \texttt{ready} và tiếp tục ở IDLE. Nếu đọc trượt, FSM chuyển sang MISS\_\allowbreak{}WAIT. Đối với lệnh ghi, đường dữ liệu cập nhật word nếu trúng, còn FSM chuyển sang WT\_\allowbreak{}WRITE trong cả hai trường hợp.
+Tín hiệu \texttt{ready} là tín hiệu tổ hợp, chỉ được bật khi yêu cầu truy cập bộ nhớ hiện tại đã hoàn tất. Cụ thể, \texttt{ready = 1} trong ba trường hợp:
+\begin{itemize}
+    \item Đọc trúng Cache ngay tại \texttt{STATE\_IDLE}.
+    \item Đọc trượt Cache nhưng RAM đã trả Line tại \texttt{STATE\_MISS\_WAIT}.
+    \item Ghi Write-Through đã được RAM xác nhận tại \texttt{STATE\_WT\_WRITE}.
+\end{itemize}
+Ở mọi trường hợp khác, \texttt{ready = 0}.
 
-\begin{figure}[htbp]
-\caption{Các nhánh xử lý yêu cầu khi FSM ở STATE\_\allowbreak{}IDLE.}
+$$
+    \begin{aligned}
+        \text{\texttt{ready}} = & \ ((\text{\texttt{state}} = \text{\texttt{STATE\_IDLE}}) \land \text{\texttt{read\_enable}} \land \text{\texttt{cache\_hit}}) \\
+                                & \ \lor ((\text{\texttt{state}} = \text{\texttt{STATE\_MISS\_WAIT}}) \land \text{\texttt{ram\_ready}})                         \\
+                                & \ \lor ((\text{\texttt{state}} = \text{\texttt{STATE\_WT\_WRITE}}) \land \text{\texttt{ram\_ready}})
+    \end{aligned}
+$$
+
+\subsubsection{\texttt{STATE\_IDLE}}
+
+Tại trạng thái chờ, hệ thống nhận yêu cầu mới và kiểm tra \texttt{cache\_hit}. Khi Read Hit, dữ liệu được trả về ngay; khi Read Miss, hệ thống chuyển sang chờ RAM, còn yêu cầu ghi sẽ chuyển sang trạng thái Write-Through.
+
+\begin{figure}[H]
+\caption{Sơ đồ hoạt động tại trạng thái \texttt{STATE\_IDLE}.}\label{fig:state_idle}
 \compactspacing\centering
 \includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-11.pdf}
-\sourcecredit{Nhóm vẽ từ mã Verilog của D-Cache~\cite{s9}.}
 \end{figure}
 
-\subsubsection{Chờ và nạp khối tại STATE\_MISS\_WAIT}
+\subsubsection{\texttt{STATE\_MISS\_WAIT}}
 
-Trong thời gian RAM chưa phản hồi, \texttt{ram\_\allowbreak{}read} được giữ ở mức 1. Bộ điều khiển chưa bật cho phép ghi mảng vì dữ liệu đầu vào chưa sẵn sàng. Khi \texttt{ram\_\allowbreak{}ready = 1}, bộ điều khiển chọn way trống hoặc way thay thế, bật \texttt{refill\_\allowbreak{}we} và \texttt{sel\_\allowbreak{}refill}. Tại cạnh lên, Tag, Valid và dữ liệu được chốt vào cùng một vị trí. CPU nhận word yêu cầu và FSM trở về IDLE.
+Giữ \texttt{ram\_read = 1}, chờ \texttt{ram\_ready}. Khi RAM hoàn tất thì ghi Line vào Way được chọn, cập nhật tag/valid, trả word yêu cầu và quay về \texttt{STATE\_IDLE}.
 
-\begin{figure}[htbp]
-\caption{Chọn vị trí nạp khối và trả dữ liệu ở STATE\_\allowbreak{}MISS\_\allowbreak{}WAIT.}
+\begin{figure}[H]
+\caption{Sơ đồ hoạt động tại trạng thái \texttt{STATE\_MISS\_WAIT}.}\label{fig:state_miss_wait}
 \compactspacing\centering
 \includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-12.pdf}
-\sourcecredit{Nhóm vẽ từ mã Verilog của D-Cache~\cite{s9}.}
 \end{figure}
 
-\subsubsection{Chờ xác nhận ghi tại STATE\_WT\_WRITE}
+\subsubsection{\texttt{STATE\_WT\_WRITE}}
 
-Bộ điều khiển giữ \texttt{ram\_\allowbreak{}write} cùng địa chỉ và dữ liệu word cho đến khi RAM xác nhận. Nếu giao dịch bắt đầu bằng ghi trúng, word trong Cache đã được sửa ở IDLE. Nếu bắt đầu bằng ghi trượt, không có bước nạp bổ sung trong trạng thái này. Khi RAM hoàn tất, bộ điều khiển bật \texttt{ready} rồi quay lại IDLE.
+Giữ \texttt{ram\_write = 1}, gửi địa chỉ và dữ liệu word xuống RAM, chờ \texttt{ram\_ready}, báo \texttt{ready} và quay về \texttt{STATE\_IDLE}.
 
-\begin{figure}[htbp]
-\caption{Hoàn tất giao dịch Write-Through ở STATE\_\allowbreak{}WT\_\allowbreak{}WRITE.}
+\begin{figure}[H]
+\caption{Sơ đồ hoạt động tại trạng thái \texttt{STATE\_WT\_WRITE}.}\label{fig:state_wt_write}
 \compactspacing\centering
 \includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-15.png}
-\sourcecredit{Đặc tả bộ điều khiển của nhóm~\cite{s4}.}
 \end{figure}
 
-\subsubsection{Điều kiện báo hoàn tất}
+\subsubsection{Bảng chuyển đổi trạng thái}
 
-Từ ba nhánh trên, nhóm có thể viết điều kiện tổ hợp sau để đối chiếu với dạng sóng \cite{s4}.
-
-\begin{verbatim}
-ready = ((state == STATE_IDLE) && read_enable && cache_hit)
-     || ((state == STATE_MISS_WAIT) && ram_ready)
-     || ((state == STATE_WT_WRITE) && ram_ready);
-\end{verbatim}
-
-\begin{table}[htbp]
-\caption{Chuyển đổi trạng thái của Cache Controller.}
-\compactspacing\centering\sffamily\footnotesize
+\begin{table}[H]
+\caption{Chuyển đổi trạng thái của Cache Controller.}\label{tab:fsm_transitions}
+\compactspacing\centering\sffamily\small
 \reporttablewidth{3}
 \renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.31\tabspace}>{\raggedright\arraybackslash}p{0.28\tabspace}>{\raggedright\arraybackslash}p{0.41\tabspace}}\reporttabletop
-\textbf{Trạng thái} & \textbf{Điều kiện} & \textbf{Xử lý và trạng thái tiếp theo} \\\reporttablemid
-STATE\_\allowbreak{}IDLE & Không có yêu cầu & Tiếp tục chờ \\\addlinespace[2pt]
-STATE\_\allowbreak{}IDLE & Read Hit & Trả word, báo ready, giữ IDLE \\\addlinespace[2pt]
-STATE\_\allowbreak{}IDLE & Read Miss & Chuyển sang STATE\_\allowbreak{}MISS\_\allowbreak{}WAIT \\\addlinespace[2pt]
-STATE\_\allowbreak{}IDLE & Yêu cầu ghi & Cập nhật Cache nếu hit; chuyển sang STATE\_\allowbreak{}WT\_\allowbreak{}WRITE \\\addlinespace[2pt]
-STATE\_\allowbreak{}MISS\_\allowbreak{}WAIT & RAM chưa hoàn tất & Giữ yêu cầu đọc và tiếp tục chờ \\\addlinespace[2pt]
-STATE\_\allowbreak{}MISS\_\allowbreak{}WAIT & ram\_\allowbreak{}ready = 1 & Nạp line, cập nhật Tag/Valid, trả word, về IDLE \\\addlinespace[2pt]
-STATE\_\allowbreak{}WT\_\allowbreak{}WRITE & RAM chưa hoàn tất & Giữ yêu cầu ghi và tiếp tục chờ \\\addlinespace[2pt]
-STATE\_\allowbreak{}WT\_\allowbreak{}WRITE & ram\_\allowbreak{}ready = 1 & Báo hoàn tất, về IDLE \\\addlinespace[2pt]
+\textbf{Trạng thái hiện tại} & \textbf{Điều kiện} & \textbf{Trạng thái tiếp theo} \\\reporttablemid
+\texttt{STATE\_IDLE} & Read Hit & \texttt{STATE\_IDLE} \\\addlinespace[2pt]
+\texttt{STATE\_IDLE} & Read Miss & \texttt{STATE\_MISS\_WAIT} \\\addlinespace[2pt]
+\texttt{STATE\_IDLE} & Write Request & \texttt{STATE\_WT\_WRITE} \\\addlinespace[2pt]
+\texttt{STATE\_MISS\_WAIT} & \texttt{ram\_ready = 0} & \texttt{STATE\_MISS\_WAIT} \\\addlinespace[2pt]
+\texttt{STATE\_MISS\_WAIT} & \texttt{ram\_ready = 1} & \texttt{STATE\_IDLE} \\\addlinespace[2pt]
+\texttt{STATE\_WT\_WRITE} & \texttt{ram\_ready = 0} & \texttt{STATE\_WT\_WRITE} \\\addlinespace[2pt]
+\texttt{STATE\_WT\_WRITE} & \texttt{ram\_ready = 1} & \texttt{STATE\_IDLE} \\
 \bottomrule\end{tabular}
 \end{table}
 
-Trong hoạt động bình thường sau reset, \texttt{ready} được bật khi đọc trúng tại IDLE hoặc khi RAM hoàn tất giao dịch đang chờ. Phân chia này giúp nhóm theo dõi rõ nguyên nhân CPU phải chờ: chờ nạp dữ liệu do Read Miss hoặc chờ RAM xác nhận thao tác ghi.
+\subsection{Module thống kê \texttt{stats\_counter}}
 
-\subsection{Module thống kê stats\_counter}
+Module \texttt{stats\_counter} có nhiệm vụ ghi nhận các thống kê truy cập của D-Cache tại cạnh lên của \texttt{clk}. Module không tham gia vào đường dữ liệu hoặc điều khiển FSM, các bộ đếm chỉ phục vụ theo dõi và đánh giá hiệu năng.
 
-Bốn bộ đếm \texttt{cnt\_\allowbreak{}read}, \texttt{cnt\_\allowbreak{}write}, \texttt{cnt\_\allowbreak{}hit} và \texttt{cnt\_\allowbreak{}miss} ghi nhận các giao dịch được tiếp nhận. Một yêu cầu chờ RAM nhiều chu kỳ chỉ được tính một lần. Nếu tăng bộ đếm ở mọi chu kỳ yêu cầu còn giữ mức 1 thì các lần miss sẽ bị đếm lặp, làm sai tỷ lệ hit/miss.
+Các đầu ra chính gồm:
+\begin{itemize}
+    \item \texttt{cnt\_read}: số yêu cầu đọc được tiếp nhận;
+    \item \texttt{cnt\_write}: số yêu cầu ghi được tiếp nhận;
+    \item \texttt{cnt\_hit}: số lần Cache Hit;
+    \item \texttt{cnt\_miss}: số lần Cache Miss.
+\end{itemize}
 
-Bộ đếm rộng 11 bit, có giá trị cực đại 2047. Nhóm kiểm tra cả chế độ bão hòa và quay vòng \cite{s6}. Với các benchmark 1000 lượt đọc, từng bộ đếm không vượt giới hạn này. Nếu mở rộng số lượt đo, cần tăng độ rộng hoặc đọc và xóa bộ đếm theo từng đợt; không dùng số đếm đã bão hòa để tính tỷ lệ cho toàn bộ lần chạy.
+Các bộ đếm được xóa khi \texttt{rst\_n = 0} và có thể bão hòa tại giá trị \texttt{11'h7FF} để tránh tràn. Từ \texttt{cnt\_hit} và \texttt{cnt\_miss}, có thể tính Hit Rate, Miss Rate và AMAT trong phần phân tích kết quả.
 
-Có thể dùng chuỗi năm giao dịch ở mục 6.3 để kiểm tra từng lần tăng. Nếu bộ đếm tăng theo số chu kỳ giữ \texttt{read\_\allowbreak{}enable}, giao dịch đầu tiên sẽ tạo nhiều lần đọc giả. Vì thế nhóm kiểm tra cả khoảng thời gian chờ, ngoài việc đọc giá trị cuối cùng.
-
-\begin{table}[htbp]
-\caption{Giá trị tích lũy dự kiến sau từng yêu cầu, bắt đầu từ reset.}
-\compactspacing\centering\sffamily\footnotesize
-\reporttablewidth{3}
-\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}}\reporttabletop
-\textbf{Giao dịch} & \textbf{Đọc / Ghi} & \textbf{Hit / Miss} \\\reporttablemid
-Đọc trượt & 1 / 0 & 0 / 1 \\\addlinespace[2pt]
-Đọc trúng & 2 / 0 & 1 / 1 \\\addlinespace[2pt]
-Ghi trúng & 2 / 1 & 2 / 1 \\\addlinespace[2pt]
-Ghi trượt & 2 / 2 & 2 / 2 \\\addlinespace[2pt]
-Đọc trúng & 3 / 2 & 3 / 2 \\\addlinespace[2pt]
-\bottomrule\end{tabular}
-\end{table}
+Với cấu hình này, RAM có độ trễ 10 chu kỳ. Một lần Read Miss còn cần 1 chu kỳ để chuyển vào trạng thái chờ, vì vậy Miss Penalty thực tế là 11 chu kỳ.

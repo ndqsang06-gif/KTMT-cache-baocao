@@ -1,77 +1,51 @@
-\begin{tikzpicture}[overlay, remember picture, shift=(current page.north west), x={(current page.north east)}, y={(current page.south west)}]
-% Lớp ngoài cùng
-% nền lớn
-\fill[CoverLight]
-(0,0)
--- (0.8,0)
--- (0.18,0.13)
--- (0,0.25)
--- cycle;
-
-% lớp giữa
-\fill[sami, fill opacity =0.8]
-(0,0)
--- (0.52,0)
--- (0,0.11)
--- cycle;
-% lớp đậm
-\fill[CoverBlue]
-(0,0)
--- (0.26,0)
--- (0,0.17)
--- cycle;
-% Lớp nền phụ dưới
-\foreach \i in {0,...,5}
-{
-    \foreach \j in {0,...,4}
-    {
-        \fill[CoverBlue!70]
-        ([xshift=1.5cm+\i*0.55cm,
-          yshift=1.5cm+\j*0.55cm]
-          current page.south west)
-        circle (0.08cm);
-    }
+\thispagestyle{empty}
+\begin{tikzpicture}[overlay,remember picture,inner sep=0pt,outer sep=0pt]
+% Khung bìa và hai đường viền đan góc.
+\coordinate (A) at ([xshift=-1.5cm,yshift=-2cm]current page.north east);
+\coordinate (B) at ([xshift= 2.5cm,yshift=-2cm]current page.north west);
+\coordinate (C) at ([xshift= 2.5cm,yshift= 2cm]current page.south west);
+\coordinate (D) at ([xshift=-1.5cm,yshift= 2cm]current page.south east);
+\draw[black,line width=4pt] (A) -- (B) -- (C) -- (D) -- cycle;
+\foreach \d/\opp in {5mm/-5mm,-3mm/3mm} {
+    \draw[black,line width=.4pt]
+        ([xshift=\opp,yshift=\d]A) -- ([xshift=\d,yshift=\d]B)
+        -- ([xshift=\d,yshift=\opp]B) -- ([xshift=\opp,yshift=\opp]B)
+        -- ([xshift=\opp,yshift=\d]C) -- ([xshift=\d,yshift=\d]C)
+        -- ([xshift=\d,yshift=\opp]C) -- ([xshift=\opp,yshift=\opp]D)
+        -- ([xshift=\opp,yshift=\d]D) -- ([xshift=\d,yshift=\d]D)
+        -- ([xshift=\d,yshift=\opp]A) -- ([xshift=\opp,yshift=\opp]A) -- cycle;
 }
-\draw[CoverBlue,line width=1pt]
-(0.11,1)--(0.8,0.75)--(1,0.88)--(1,1)-- cycle;
-\fill[sami, fill opacity =0.8] (0.15,1)--(0.8,0.77)--(1,0.9)--(1,1)--cycle;
-\fill[CoverLight](0.15,1)--(0.433,0.9)--(1,0.9)--(1,1)--cycle;
-\fill[CoverBlue, fill opacity =1](1,1)--(1,0.75)--(0.30,1)--cycle;
-\node[right] at (0.4,0.15) {\includegraphics[width=10cm]{logotile.png}};
-\node at (current page.north east)[below right, xshift = -0.5285\paperwidth, yshift = -0.195\paperheight, align = left, color=FamiBlue, font=\sffamily, scale=1.15]{\large \textbf{KHOA TOÁN - TIN}\\[1pt]Faculty of Mathematics and Informatics};
 
-\node[xshift=-0.57\paperwidth, yshift=-0.22\paperheight] at (current page.north east) {\includegraphics[height=0.065\paperheight]{fami.png}};
+% Căn giữa nội dung theo khung, chừa lề trái để đóng gáy.
+\begin{scope}[shift={([xshift=5mm]current page.north)},text=black]
+    \node[font=\fontsize{18}{22}\selectfont] at (0,-3.1)
+        {ĐẠI HỌC BÁCH KHOA HÀ NỘI};
+    \node[font=\fontsize{18}{22}\selectfont\bfseries] at (0,-4.1)
+        {KHOA TOÁN - TIN};
+    \node at (0,-8.35) {\includegraphics[height=6cm]{BKHN.png}};
 
-\node[scale=3, font=\bfseries, color=sami] at (0.5,0.35) {KIẾN TRÚC MÁY TÍNH};
+    \node[font=\fontsize{31}{37}\selectfont\bfseries] at (0,-13)
+        {KIẾN TRÚC MÁY TÍNH};
+    \node[align=center,font=\fontsize{21}{26}\selectfont\bfseries] at (0,-15.15)
+        {Phân tích và mô phỏng bộ nhớ Cache\\
+         trong hệ thống máy tính bằng Verilog};
 
-\draw[CoverBlue,line width=1pt]
-([xshift=-6.2cm,yshift=-11.6cm]current page.north)
---
-([xshift=6.2cm,yshift=-11.6cm]current page.north);
-
-\node[
-diamond,
-fill=CoverBlue,
-inner sep=3pt
-]
-at ([yshift=-11.6cm]current page.north)
-{};
-\node[align=center, text width=0.82\paperwidth, color=sami, font=\Large\bfseries] at (0.5,0.45) {Phân tích và mô phỏng bộ nhớ Cache\\[2pt]trong hệ thống máy tính bằng Verilog};
-\node[below, scale=1.1] at (0.5,0.52) {
-\begin{tabular}{llc}
-\textbf{Giảng viên hướng dẫn:}& PGS. TS. Nguyễn Đình Hân &\\[1ex]
-\textbf{Sinh viên:}& \begin{tabular}[t]{@{}l@{\hspace{1cm}}l@{}}
-Phạm Lê Hồng Anh & 202418842\\[1ex]
-Đặng Tiến Bách & 202418846\\[1ex]
-Đỗ Trung Hiếu & 202418899\\[1ex]
-Lưu Nguyễn Thiện Nhân & 202418957\\[1ex]
-Nguyễn Đậu Quang Sáng & 202418978
-\end{tabular} &\\[1ex]
-
-\textbf{Nhóm:}&16\\
-\textbf{Học kỳ:}&  2026.1
-
-\end{tabular}
-};
-\node[font=\bfseries] at (0.5,0.765) {Hà Nội, ngày 09 tháng 12 năm 2026};
+    \node[font=\fontsize{13}{16}\selectfont] at (0,-20.45) {
+        \renewcommand{\arraystretch}{1.45}
+        \begin{tabular*}{14.4cm}{@{\extracolsep{\fill}}l>{\bfseries}l>{\bfseries}l@{}}
+            Mã học phần: & MI4344                & \\
+            Mã lớp:      & 174384                & \\
+            Giảng viên hướng dẫn: & \multicolumn{2}{l@{}}{\textbf{PGS. TS. Nguyễn Đình Hân}} \\
+            Nhóm:      & 16                    & \\
+            Sinh viên: & Phạm Lê Hồng Anh      & 202418842 \\
+                       & Đặng Tiến Bách        & 202418846 \\
+                       & Đỗ Trung Hiếu         & 202418899 \\
+                       & Lưu Nguyễn Thiện Nhân & 202418957 \\
+                       & Nguyễn Đậu Quang Sáng & 202418978 \\
+            Học kỳ:    & 2026.1                &
+        \end{tabular*}
+    };
+    \node[font=\fontsize{15}{18}\selectfont\bfseries] at (0,-26)
+        {Hà Nội, ngày 09 tháng 12 năm 2026};
+\end{scope}
 \end{tikzpicture}

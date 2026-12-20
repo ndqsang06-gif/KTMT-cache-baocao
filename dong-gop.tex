@@ -5,11 +5,11 @@ Năm thành viên đóng góp ngang nhau, xếp theo thứ tự phần phụ tr�
 
 \begin{table}[htbp]
 \caption{Phân công và chấm điểm hoàn thành.}
-\compactspacing\centering\sffamily\footnotesize
+\compactspacing\centering\sffamily\small
 \reporttablewidth{4}
 \renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.225\tabspace}>{\raggedright\arraybackslash}p{0.155\tabspace}>{\raggedright\arraybackslash}p{0.46\tabspace}>{\raggedright\arraybackslash}p{0.16\tabspace}}\reporttabletop
 \textbf{Thành viên} & \textbf{MSSV} & \textbf{Nhiệm vụ} & \textbf{Điểm hoàn thành} \\\reporttablemid
-Nguyễn Đậu Quang Sáng & 202418978 & Phần 1 và 2. Mở đầu và kiến trúc của bộ nhớ Cache & \ldots{} / 10 \\\addlinespace[2pt]
+Nguyễn Đậu Quang Sáng & 202418978 & Phần 1 và 2. Giới thiệu và kiến trúc của bộ nhớ Cache & \ldots{} / 10 \\\addlinespace[2pt]
 Lưu Nguyễn Thiện Nhân & 202418957 & Phần 3. Nguyên lý hoạt động của bộ nhớ Cache & \ldots{} / 10 \\\addlinespace[2pt]
 Đặng Tiến Bách & 202418846 & Phần 4. Các phương án thiết kế Cache & \ldots{} / 10 \\\addlinespace[2pt]
 Đỗ Trung Hiếu & 202418899 & Phần 5. Thiết kế D-Cache bằng Verilog & \ldots{} / 10 \\\addlinespace[2pt]
@@ -20,8 +20,8 @@ Phạm Lê Hồng Anh & 202418842 & Phần 6. Mô phỏng và kiểm thử & \ld
 \begingroup
 \linespread{1.18}\selectfont
 \newcommand{\tenTV}[2]{\par\addvspace{10pt}\noindent
-{\bfseries\color{sami}#1 -- #2\hfill \ldots{} / 10}\par\nobreak}
-\setlist[itemize,1]{leftmargin=1.55em,label=\textcolor{sami}{\textbullet},topsep=4pt,parsep=0pt,itemsep=2pt}
+{\bfseries #1 -- #2}\par\nobreak}
+\setlist[itemize,1]{leftmargin=1.55em,label=\textcolor{sami}{\textbullet},beginpenalty=10000,topsep=4pt,parsep=0pt,itemsep=2pt}
 
 \tenTV{Nguyễn Đậu Quang Sáng}{202418978}
 \begin{itemize}
@@ -42,7 +42,6 @@ Phạm Lê Hồng Anh & 202418842 & Phần 6. Mô phỏng và kiểm thử & \ld
 \item Trình bày công thức tính AMAT và giải thích vì sao 11 chu kỳ chờ thêm tương ứng với 12 chu kỳ phục vụ một lần đọc trượt.
 \end{itemize}
 
-\clearpage
 \tenTV{Đặng Tiến Bách}{202418846}
 \begin{itemize}
 \item Soạn phần 4, lập bảng so sánh ánh xạ trực tiếp, liên kết toàn phần và liên kết tập hợp trên cùng dung lượng Cache.

@@ -1,58 +1,32 @@
 % !TeX root = ../main.tex
-\section{Mở đầu}
+\section{Giới thiệu}
 
-\subsection{Khoảng cách hiệu năng CPU và bộ nhớ chính}
+\subsection{Mục tiêu và phạm vi đề tài}
 
-Khi duyệt lần lượt tám word trong một vùng nhớ, CPU có cần chờ RAM cả tám lần hay không? Với mô hình của nhóm, nếu tám word thuộc cùng một khối 16 B thì lần đọc đầu tiên có thể đưa cả khối vào Cache. Bảy lần đọc tiếp theo sẽ lấy dữ liệu ngay tại Cache nếu khối đó vẫn còn ở đây.
+Đề tài \textbf{Phân tích và mô phỏng bộ nhớ Cache trong hệ thống máy tính bằng Verilog} tập trung vào việc thiết kế bộ nhớ đệm dữ liệu (D-Cache) một cấp cho hệ thống đơn nhân. Mục tiêu là giảm thời gian chờ của CPU khi đọc dữ liệu và đánh giá hiệu quả của D-Cache với các mẫu truy cập khác nhau.
 
-Qua đề tài \textbf{Phân tích và mô phỏng bộ nhớ Cache trong hệ thống máy tính bằng Verilog}, nhóm chúng em tìm hiểu điều gì xảy ra trong khoảng thời gian từ lúc CPU phát địa chỉ đến lúc nhận được dữ liệu. Nhóm chọn mô phỏng một bộ nhớ đệm dữ liệu (D-Cache) để quan sát riêng các thao tác đọc và ghi.
+Nhóm sử dụng Verilog-2001 để mô tả khối xử lý dữ liệu, bộ điều khiển và các bộ đếm của D-Cache ở mức truyền thanh ghi (RTL). Nhóm kiểm thử D-Cache với mô hình RAM 64~KB, sau đó tích hợp cả hai với CPU 16~bit để mô phỏng các yêu cầu đọc, ghi phát sinh khi CPU thực thi chương trình.
 
-Một lệnh đọc có thể làm chậm cả đoạn chương trình phía sau. Chẳng hạn, khi tính tổng các phần tử trong mảng, bộ cộng chỉ thực hiện được phép cộng tiếp theo khi đã có giá trị vừa đọc. Nếu mỗi lần đọc đều phải chờ bộ nhớ chính, việc tăng tốc riêng bộ cộng ít giúp ích cho vòng lặp này. Đó là lý do nhóm quan tâm đến thời gian CPU thực sự phải chờ dữ liệu.
+\subsection{Bài toán thiết kế}
 
-Để đánh giá mô hình, nhóm đặt ra hai câu hỏi. Trước hết, dữ liệu trả về có đúng sau khi nạp, ghi đè hoặc thay thế một khối hay không? Sau đó, với cùng phần cứng, thời gian chờ thay đổi thế nào khi CPU chuyển từ việc đọc lặp một vùng nhỏ sang đọc rải rác trên toàn bộ RAM?
+Mỗi lần đọc, CPU yêu cầu một word 16~bit. Trong cấu hình mô phỏng chuẩn, RAM trả về cả khối 16~B gồm tám word sau 10 chu kỳ. Khi D-Cache lưu khối này, CPU có thể đọc các word còn lại trong khối mà không phải chờ RAM lần nữa.
 
-\subsection{Giải pháp phân cấp bộ nhớ}
+D-Cache có dung lượng dữ liệu 256~B nên chỉ lưu được 16 trong số 4096 khối của RAM tại một thời điểm. Thiết kế phải cho phép tra cứu nhanh các khối đang lưu, chọn khối cần thay thế khi hết chỗ và bảo đảm CPU luôn đọc được giá trị mới nhất sau khi ghi.
 
-Phân cấp bộ nhớ kết hợp các mức nhỏ, nhanh với các mức lớn hơn nhưng chậm hơn. Một hệ thống có thể có L1, L2 và L3 trước khi truy cập RAM; số mức và cấu hình phụ thuộc từng kiến trúc. Trong dự án này, nhóm chỉ mô phỏng một D-Cache để dễ theo dõi luồng dữ liệu. Khi đọc trượt, hệ thống nạp cả block thay vì chỉ lấy riêng word được yêu cầu. Những word lân cận vì thế có thể đã sẵn sàng cho các lần đọc tiếp theo.
+\subsection{Yêu cầu của hệ thống}
 
-\begin{figure}[htbp]
-\caption{Sơ đồ phân cấp bộ nhớ.}
-\compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-1.png}
-\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
-\end{figure}
-
-Trong hệ thống có nhiều cấp Cache, khi L1 đọc trượt, yêu cầu có thể tiếp tục được xử lý tại L2 hoặc L3. Vì vậy, một lần trượt ở L1 chưa đủ để kết luận CPU đã phải truy cập DRAM. Trong hệ thống nhóm xây dựng, D-Cache nối trực tiếp với RAM. Việc giản lược các cấp trung gian giúp nhóm đối chiếu được mỗi lần đọc trượt với một giao dịch nạp khối cụ thể \cite{s1}.
-
-\subsection{Nguyên lý cục bộ}
-
-Nguyên lý cục bộ có hai dạng. \textbf{Cục bộ theo thời gian} là việc một dữ liệu vừa được dùng có khả năng tiếp tục được dùng trong thời gian gần. \textbf{Cục bộ theo không gian} là việc các địa chỉ ở gần nhau thường được truy cập liên tiếp. 
-Ví dụ:  khi duyệt một mảng theo thứ tự, các phần tử kế tiếp nằm ở những địa chỉ gần nhau. Khi lặp lại việc xử lý một vùng dữ liệu nhỏ, các block đã nạp có thể tiếp tục phục vụ những lần truy cập sau \cite{s1}.
-
-Có thể tách hai dạng cục bộ bằng cách thay đổi thứ tự đọc. Nếu CPU đọc đi đọc lại địa chỉ \texttt{0x0126}, khối đã nạp được sử dụng nhiều lần nhờ cục bộ theo thời gian. Nếu CPU đọc từ \texttt{0x0120} đến \texttt{0x012E} với bước nhảy 2 byte, mỗi word chỉ được đọc một lần nhưng bảy word sau vẫn có thể trúng nhờ cục bộ theo không gian.
-
-Hai địa chỉ sát nhau cũng có thể thuộc hai khối khác nhau. Word bắt đầu ở \texttt{0x012E} dùng hai byte cuối của khối, còn \texttt{0x0130} là địa chỉ đầu khối kế tiếp. Với Cache ban đầu rỗng, đọc hai word này liên tiếp sẽ cần hai lần nạp. Ví dụ này cho thấy vị trí bắt đầu của vùng dữ liệu cũng ảnh hưởng đến số lần trượt.
-
-\subsection{Vai trò và công dụng của Cache}
-
-Trong mô hình phân cấp ở Hình 1.1, I-Cache phục vụ việc lấy lệnh, còn D-Cache phục vụ các lệnh đọc và ghi dữ liệu. Trong phạm vi đề tài, CPU và RAM tạo môi trường cho nhóm kiểm tra D-Cache. Nhóm theo dõi cả giá trị trả về lẫn thời gian chờ vì hai truy cập cùng trả về đúng dữ liệu vẫn có thể mất số chu kỳ rất khác nhau.
-
-Thiết kế được xem xét trong hệ thống đơn nhân, có một cấp D-Cache nối trực tiếp với RAM. CPU dùng địa chỉ theo byte rộng 16 bit; mỗi lần đọc hoặc ghi một word 16 bit tại địa chỉ chẵn. Bộ nhớ RAM được mô hình hóa với không gian địa chỉ 64 KiB. Trong báo cáo, 1 KiB được hiểu là 1024 B.
-
-\begin{table}[htbp]
-\caption{Yêu cầu của mô hình D-Cache và cách kiểm tra.}
-\compactspacing\centering\sffamily\footnotesize
-\reporttablewidth{3}
-\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}}\reporttabletop
-\textbf{Nhóm yêu cầu} & \textbf{Nội dung cần đáp ứng} & \textbf{Cách đối chiếu} \\\reporttablemid
-Tổ chức bộ nhớ & D-Cache 4 set $\times$ 4 way, mỗi line 16 B; dung lượng dữ liệu 256 B & Kiểm tra cấu hình, phân tách địa chỉ và truy cập ở cả bốn set \\\addlinespace[2pt]
-Đọc dữ liệu & Read Hit trả đúng word; Read Miss nạp block, cập nhật Tag/Valid và trả dữ liệu & So sánh với dữ liệu chuẩn; đọc đủ tám word trong một line \\\addlinespace[2pt]
-Ghi dữ liệu & Write Hit cập nhật Cache và RAM; Write Miss chỉ ghi RAM, không nạp line & Ghi rồi đọc lại; kiểm tra các word lân cận không bị sửa \\\addlinespace[2pt]
-Thay thế & Ưu tiên way chưa hợp lệ; khi set đầy mới chọn way bằng Xorshift32 & Nạp đầy set rồi truy cập block thứ năm cùng set \\\addlinespace[2pt]
-Giao tiếp & Chỉ báo ready khi yêu cầu đã hoàn tất; không đếm lặp trong lúc chờ & Theo dõi FSM, ram\_\allowbreak{}ready, ready và các bộ đếm \\\addlinespace[2pt]
-Kiểm thử hệ thống & CPU, D-Cache và RAM phối hợp đúng khi chạy chương trình & Đối chiếu thanh ghi, RAM, bộ đếm và trạng thái dừng \\\addlinespace[2pt]
-Đánh giá hiệu năng & Tính và giải thích Hit Rate, Miss Rate, AMAT trên nhiều mẫu đọc & Đối chiếu số hit/miss với số chu kỳ và công thức \\\addlinespace[2pt]
+\begin{table}[H]
+\caption{Yêu cầu thiết kế và kiểm thử D-Cache.}
+\compactspacing\centering\sffamily\small
+\reporttablewidth{2}
+\renewcommand{\arraystretch}{1.22}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\tabspace}>{\raggedright\arraybackslash}p{0.76\tabspace}}\reporttabletop
+\textbf{Hạng mục} & \textbf{Yêu cầu} \\\reporttablemid
+Giao tiếp với CPU & Sử dụng địa chỉ 16~bit theo đơn vị byte. Chỉ truy cập word tại địa chỉ chẵn và chỉ bật tín hiệu \texttt{ready} khi giao dịch hoàn tất. \\\addlinespace[2pt]
+Tổ chức bộ nhớ & Tổ chức 16 Cache Line thành 4 Set, mỗi Set có 4 Way. Ưu tiên Way chưa hợp lệ và chỉ chọn Way thay thế bằng Xorshift32 khi Set đã đầy. \\\addlinespace[2pt]
+Đọc dữ liệu & Khi đọc trúng, trả đúng word trong một chu kỳ. Khi đọc trượt, nạp khối từ RAM, cập nhật Tag và Valid bit, đồng thời trả word được yêu cầu. \\\addlinespace[2pt]
+Ghi dữ liệu & Khi ghi trúng, cập nhật cùng một word trong D-Cache và RAM. Khi ghi trượt, chỉ ghi vào RAM và giữ nguyên nội dung D-Cache. \\\addlinespace[2pt]
+Kiểm thử chức năng & Đối chiếu dữ liệu đọc, nội dung RAM và giá trị các thanh ghi của CPU với kết quả dự kiến. Kiểm tra việc đếm từng yêu cầu đúng một lần, kể cả khi CPU phải chờ nhiều chu kỳ. \\\addlinespace[2pt]
+Đánh giá hiệu năng & Đo tỷ lệ trúng, tỷ lệ trượt và thời gian truy cập trung bình (AMAT) trên các chuỗi đọc có phạm vi địa chỉ và thứ tự truy cập khác nhau. \\
 \bottomrule\end{tabular}
 \end{table}
-
-Nhóm dùng hai cách tạo yêu cầu để trả lời các câu hỏi trên. Ở bước kiểm tra D-Cache riêng, testbench chủ động đặt địa chỉ và dữ liệu để dễ tính trước kết quả. Ở bước tích hợp, CPU chạy chương trình trong ROM và tự phát yêu cầu. Khi đó nhóm kiểm tra thêm thanh ghi, nội dung RAM và trạng thái dừng của CPU.

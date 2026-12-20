@@ -1,74 +1,113 @@
 % !TeX root = ../main.tex
 \section{Kiến trúc của bộ nhớ Cache}
 
-\subsection{Cấu tạo Cache Line}
+\subsection{Nguyên lý cục bộ}
 
-Cache Line là đơn vị lưu trữ một block dữ liệu trong Cache. Mỗi line cần có dữ liệu và thông tin để biết nó đang chứa block nào. Các thành phần cơ bản gồm Data, Tag và Valid bit. Với thiết kế Write-Back, line thường có thêm Dirty bit để đánh dấu dữ liệu đã sửa nhưng chưa ghi trả xuống bộ nhớ cấp dưới. D-Cache của nhóm dùng Write-Through nên không cần Dirty bit \cite{s1}.
+Nguyên lý cục bộ là xu hướng chương trình truy cập lặp lại một tập nhỏ các lệnh và dữ liệu, hoặc truy cập các địa chỉ lân cận, trong một khoảng thời gian ngắn. Nguyên lý cục bộ có hai dạng chính:
 
-\begin{figure}[htbp]
-\caption{Cấu trúc tổng quát của một Cache Line chứa K word.}
+\begin{itemize}
+    \item \textbf{Tính cục bộ theo thời gian:} lệnh hoặc dữ liệu vừa được truy cập có khả năng được truy cập lại trong tương lai gần.
+    \item \textbf{Tính cục bộ theo không gian:} sau khi truy cập một địa chỉ, chương trình thường truy cập các địa chỉ lân cận.
+\end{itemize}
+
+Nhờ tính cục bộ, các truy cập của CPU được phục vụ ngay tại Cache với độ trễ thấp, qua đó giảm số lần truy xuất bộ nhớ chính và thời gian truy cập trung bình. Cache giữ lại lệnh và dữ liệu vừa dùng, đồng thời nạp cả block gồm nhiều word thay vì chỉ từng word đơn lẻ.
+
+\subsection{Phân cấp bộ nhớ Cache}
+
+Phân cấp Cache thường có ba mức: L1, L2 và L3. L1 nằm gần lõi xử lý nhất, có dung lượng nhỏ và chi phí cao nhưng ưu tiên tốc độ truy xuất cực nhanh. L2 và L3 thường có dung lượng tăng dần, nếu không tìm thấy dữ liệu sẽ truy cập mức bộ nhớ thấp hơn để lấy. Số mức, dung lượng và cách tổ chức phụ thuộc vào kiến trúc từng bộ xử lý cụ thể.
+
+Phân cấp bộ nhớ kết hợp giữa các mức nhỏ, nhanh và có chi phí cao với các mức lớn, chậm và có chi phí thấp để cân bằng dung lượng, tốc độ truy cập và chi phí.
+
+\begin{figure}[H]
+\caption{Phân cấp bộ nhớ cache.}\label{fig:cache-hierarchy}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-2.png}
-\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\resizebox{!}{.34\textheight}{%
+\begin{tikzpicture}[
+    font=\sffamily\small, text=HeaderFooterBlue, line width=.7pt,
+    level/.style={draw=portblue,fill=headerblue,minimum width=6.6cm,minimum height=.64cm},
+    part/.style={draw=portblue,fill=white,minimum width=2.08cm,minimum height=.57cm,inner sep=2pt},
+    link/.style={Latex-Latex,draw=portblue}
+]
+    \draw[portblue,fill=headerblue] (-3.3,0) rectangle (3.3,-2.08);
+    \node[font=\sffamily\bfseries] at (0,-.36) {CPU Core};
+    \node[part] at (-1.46,-.96) {ALU};
+    \node[part] at (1.46,-.96) {CU};
+    \node[part,minimum width=4.28cm] at (0,-1.65) {Registers};
+
+    \draw[rose,fill=rose!8] (-3.3,-2.75) rectangle (3.3,-4.1);
+    \node[font=\sffamily\bfseries,text=rose!80!black] at (0,-3.11) {L1 Cache};
+    \node[part,draw=rose] at (-1.46,-3.65) {I-Cache};
+    \node[part,draw=rose] at (1.46,-3.65) {D-Cache};
+
+    \node[level,fill=headerblue!65] (l2) at (0,-5.08) {L2 Cache};
+    \node[level] (l3) at (0,-6.30) {L3 Cache};
+    \node[level,fill=portblue!18] (ram) at (0,-7.52) {Main Memory (RAM)};
+    \draw[link] (0,-2.08) -- (0,-2.75);
+    \draw[link] (0,-4.10) -- (l2.north);
+    \draw[link] (l2.south) -- (l3.north);
+    \draw[link] (l3.south) -- (ram.north);
+
+    \draw[link,line width=1.15pt] (3.92,-2.75) -- (3.92,-7.84);
+    \node[anchor=west,align=left] at (4.22,-3.65)
+        {Nhanh hơn\\Dung lượng nhỏ hơn\\Chi phí cao hơn};
+    \node[anchor=west,align=left] at (4.22,-6.90)
+        {Chậm hơn\\Dung lượng lớn hơn\\Chi phí thấp hơn};
+\end{tikzpicture}%
+}
 \end{figure}
 
-\begin{description}[leftmargin=1.35cm,style=nextline,itemsep=3pt]
-\item[Valid bit] Cho biết dòng có chứa một bản sao hợp lệ hay chưa. Reset xóa bit này. Khi nạp xong khối, Cache đặt Valid bằng 1.
-\item[Dirty bit] Trong Cache dùng Write-Back, bit này đánh dấu dòng đã được sửa và cần ghi trả trước khi thay thế. D-Cache của nhóm dùng Write-Through nên bỏ trường này.
-\item[Tag] Lưu phần định danh của khối đang có trong dòng. Hai khối cùng Index có thể phân biệt được nhờ Tag.
-\item[Data block] Chứa các word lấy từ bộ nhớ cấp dưới. Với cấu hình của nhóm, mỗi khối có tám word, đánh số từ 0 đến 7.
-\end{description}
+\subsection{Cấu trúc của một Cache Line}
 
-\subsubsection{Phân biệt khối trong RAM và dòng trong Cache}
+Cache Line là đơn vị lưu trữ cơ bản của Cache, chứa bản sao của một block được nạp từ mức bộ nhớ thấp hơn. Ngoài dữ liệu, mỗi line còn có thông tin để nhận diện block và theo dõi trạng thái của nó.
 
-Khối (block) là một vùng địa chỉ liên tiếp ở bộ nhớ cấp dưới. Dòng (line) là vị trí trong Cache có thể chứa bản sao của khối ấy. Sau khi thay thế, vị trí vật lý của dòng vẫn giữ nguyên nhưng Tag và dữ liệu chuyển sang khối mới. Do đó, nếu chỉ biết số dòng thì chưa xác định được vùng RAM mà dòng đó đang đại diện.
+Giả sử mỗi block gồm $K$ word. Cấu trúc của một Cache Line được minh họa ở Hình~\ref{fig:line-fields}.
 
-Một dòng chứa K word, mỗi word rộng W bit, có phần dữ liệu rộng K $\times$ W bit. Với K = 8 và W = 16, mỗi dòng lưu 128 bit dữ liệu. CPU chỉ nhận một word cho mỗi lệnh đọc. Phần còn lại của khối nằm trong Cache để phục vụ những lần truy cập khác.
+\begin{figure}[H]
+\caption{Cấu trúc Cache Line.}\label{fig:line-fields}
+\compactspacing\centering
+\begin{tikzpicture}[font=\sffamily\small,align=center,draw=portblue,line width=.7pt]
+    \fill[portblue!18] (0,0) rectangle (3.6,1);
+    \fill[headerblue] (3.6,0) rectangle (5.7,1);
+    \fill[headerblue!45] (5.7,0) rectangle (12.4,1);
+    \draw (0,0) rectangle (12.4,1);
+    \draw (1.8,0) -- (1.8,1) (3.6,0) -- (3.6,1) (5.7,0) -- (5.7,1);
+    \node at (.9,.5) {Valid bit\\1 bit};
+    \node at (2.7,.5) {Dirty bit\\1 bit};
+    \node at (4.65,.5) {Tag};
+    \node at (9.05,.5) {Data block ($W_{K-1}, W_{K-2}, \ldots, W_1, W_0$)};
+\end{tikzpicture}
+\end{figure}
 
-\subsubsection{Tại sao phải kiểm tra Valid trước khi dùng dữ liệu?}
-
-Ngay sau reset, giá trị Tag đang lưu có thể tình cờ trùng với địa chỉ cần đọc. Nếu chỉ so sánh Tag, Cache có thể trả dữ liệu cũ ngay trong lần truy cập đầu tiên. Khi đặt toàn bộ Valid về 0, nhóm loại trừ tình huống này mà không cần ghi số 0 vào từng word trong mảng dữ liệu.
-
-Valid và Dirty trả lời hai câu hỏi khác nhau. Valid cho biết có được phép dùng bản sao hay không. Trong thiết kế Write-Back, Dirty cho biết bản sao hợp lệ đó có thay đổi cần ghi về bộ nhớ cấp dưới hay không. Hình 2.1 mô tả trường hợp tổng quát. Cấu trúc thật của D-Cache nhóm chọn được trình bày ở mục 5.1.
+\begin{itemize}
+    \item \textbf{Valid bit:} cho biết dữ liệu trong line có hợp lệ hay không; bit này bằng 0 khi khởi động lại Cache và bằng 1 sau khi nạp block.
+    \item \textbf{Dirty bit:} cho biết block trong Cache đã được sửa kể từ khi nạp, giúp xác định có cần ghi lại block xuống mức bộ nhớ thấp hơn.
+    \item \textbf{Tag:} lưu phần định danh của block hiện có trong line để đối chiếu khi tra cứu.
+    \item \textbf{Data Block:} chứa block dữ liệu gồm các word được nạp từ mức bộ nhớ thấp hơn. Đây là đơn vị trao đổi dữ liệu giữa các mức bộ nhớ.
+\end{itemize}
 
 \subsection{Phân tách địa chỉ từ CPU}
 
-\begin{figure}[htbp]
-\caption{Phân tách địa chỉ từ CPU khi truy cập Cache.}
+Địa chỉ do CPU phát ra được chia thành các trường để xác định Cache Line và vị trí dữ liệu cần truy cập trong Data Block. Hình~\ref{fig:cpu-address} minh họa ba trường Tag, Index và Offset theo thứ tự từ bit cao đến bit thấp.
+
+\begin{figure}[H]
+\caption{Phân tách địa chỉ từ CPU khi truy cập Cache.}\label{fig:cpu-address}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-3.png}
-\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\begin{tikzpicture}[font=\sffamily\small,draw=portblue,line width=.7pt]
+    \fill[portblue!18] (0,0) rectangle (7.35,.65);
+    \fill[headerblue] (7.35,0) rectangle (10.05,.65);
+    \fill[headerblue!45] (10.05,0) rectangle (12.4,.65);
+    \draw (0,0) rectangle (12.4,.65);
+    \draw (7.35,0) -- (7.35,.65) (10.05,0) -- (10.05,.65);
+    \node at (3.675,.325) {Tag};
+    \node at (8.7,.325) {Index};
+    \node at (11.225,.325) {Offset};
+\end{tikzpicture}
 \end{figure}
 
-\begin{description}[leftmargin=1.35cm,style=nextline,itemsep=3pt]
-\item[Tag] Các bit cao của địa chỉ được so với Tag của từng way hợp lệ trong set đã chọn.
-\item[Index] Chọn set để đọc đồng thời dữ liệu và thông tin nhận diện của các way. Trong Cache ánh xạ trực tiếp, Index xác định một dòng duy nhất.
-\item[Offset] Xác định vị trí byte trong khối. Khi đọc word 16 bit căn chỉnh, ba bit chọn word và bit thấp nhất luôn bằng 0.
-\end{description}
+\begin{itemize}
+    \item \textbf{Tag:} gồm các bit địa chỉ có trọng số cao, dùng để đối chiếu với Tag lưu trong Cache Line.
+    \item \textbf{Index:} xác định vị trí cần tra cứu trong Cache, có thể là một Cache Line hoặc một tập các Cache Line (Set). Mục này sẽ được trình bày chi tiết ở Phần 4.
+    \item \textbf{Offset:} xác định vị trí dữ liệu trong Data Block theo byte.
+\end{itemize}
 
-Một truy cập chỉ được coi là trúng khi có way vừa có Valid bằng 1, vừa có Tag khớp. Tag không trực tiếp mã hóa số way: way trúng được xác định từ kết quả so sánh trong set. Sau đó, Offset được dùng để chọn đúng word.
-
-\subsubsection{Tìm số bit cho từng trường}
-
-Với địa chỉ theo byte, nếu một khối có B byte và Cache có S set, trong đó B và S là các lũy thừa của 2, số bit Offset và Index lần lượt bằng $\log_2$ B và $\log_2$ S. Phần còn lại của địa chỉ là Tag. Có thể kiểm tra cách chia này bằng phép chia nguyên và phép lấy dư.
-
-Với địa chỉ A, số hiệu khối là $\lfloor A/B\rfloor$. Phần dư A mod B là độ lệch byte trong khối. Lấy số hiệu khối chia tiếp cho S, phần dư cho biết set cần tra và phần nguyên là Tag. Số way không được mã hóa thành một trường riêng vì cùng một khối có thể nằm ở bất kỳ way nào trong set đó.
-
-\subsubsection{Đối chiếu ba địa chỉ}
-
-Trong cấu hình 4 set, mỗi khối dài 16 B, tăng địa chỉ thêm 2 B thường chuyển sang word tiếp theo. Tăng thêm 16 B chuyển sang khối kế tiếp. Tăng thêm 64 B đi qua đúng bốn khối, do đó Index trở về giá trị ban đầu.
-
-\begin{table}[htbp]
-\caption{Phân tách địa chỉ trong D-Cache của nhóm.}
-\compactspacing\centering\sffamily\footnotesize
-\reporttablewidth{3}
-\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}}\reporttabletop
-\textbf{Địa chỉ} & \textbf{Khối và set} & \textbf{Tag và word} \\\reporttablemid
-0x0126 & Khối 0x012, set 2 & Tag 4, word 3 \\\addlinespace[2pt]
-0x0128 & Khối 0x012, set 2 & Tag 4, word 4 \\\addlinespace[2pt]
-0x0166 & Khối 0x016, set 2 & Tag 5, word 3 \\\addlinespace[2pt]
-\bottomrule\end{tabular}
-\end{table}
-
-Nếu vừa nạp khối chứa \texttt{0x0126}, lần đọc \texttt{0x0128} có thể lấy ngay word kế bên. Với \texttt{0x0166}, bộ điều khiển vẫn tra set 2 nhưng phải tìm Tag 5. Đây là trường hợp cùng Index và cùng Offset mà dữ liệu lại thuộc hai khối khác nhau.
-
+Khi tra cứu, bộ điều khiển dùng Index xác định vị trí, sau đó kiểm tra Valid bit và so sánh Tag. Nếu dữ liệu trúng Cache, Offset chọn vị trí cần truy cập trong Data Block.

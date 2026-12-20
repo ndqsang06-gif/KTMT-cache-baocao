@@ -1,8 +1,8 @@
-\documentclass[a4paper, 12pt]{article}
-\usepackage[margin=1in,headheight=16pt,headsep=20pt]{geometry}
+\documentclass[a4paper, 11pt, twoside]{article}
+\usepackage[inner=3cm,outer=2cm,vmargin=1in,headheight=16pt,headsep=20pt]{geometry}
 \usepackage[utf8]{vietnam}
 \usepackage{lmodern}
-\usepackage[unicode,hidelinks]{hyperref}
+\usepackage[unicode,hidelinks,pdfpagelayout=TwoPageRight]{hyperref}
 \usepackage[table]{xcolor}
 \usepackage{tikz}
 \usepackage{array}
@@ -11,12 +11,10 @@
 \usepackage{subcaption}
 \graphicspath{{Hình/}}
 \usepackage{fancyhdr}
-\usepackage{indentfirst}
 \usepackage{enumitem}
 \usepackage{algorithm} 
 \usepackage{algpseudocode}
 \usepackage{listings}
-\usepackage{dirtree}
 \newcommand{\dirnode}[1]{\texttt{#1}}
 \newcommand{\filenode}[1]{\texttt{#1}}
 %------define color -----------
@@ -44,7 +42,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
-\fancyhead[R]{\normalfont\thepage}
+\fancyhead[RO,LE]{\normalfont\thepage}
 \newcommand{\bodyspacing}{\linespread{1.655}\selectfont}
 \newcommand{\compactspacing}{\linespread{1}\selectfont}
 
@@ -53,11 +51,11 @@
 \renewcommand{\ttdefault}{lmtt}
 \newcommand{\abs}[1]{\left\lvert#1\right\rvert}
 \usepackage[explicit]{titlesec}
-\titleformat{\section}[block]{\normalfont\bfseries\centering}{\thesection}{.75em}{#1}
-\titleformat{\subsection}[block]{\normalfont\bfseries\raggedright}{\thesubsection}{.75em}{#1}
-\titleformat{\subsubsection}[block]{\normalfont\bfseries\itshape\raggedright}{\thesubsubsection}{.75em}{#1}
-\titlespacing{\section}{0pt}{0pt}{0pt}
-\titlespacing{\subsection}{0pt}{5pt}{0pt}
+\titleformat{\section}[block]{\normalfont\linespread{1}\fontsize{18}{23}\selectfont\bfseries\centering\color{sami}}{\thesection}{.75em}{#1}
+\titleformat{\subsection}[block]{\normalfont\linespread{1}\fontsize{14}{18}\selectfont\bfseries\raggedright}{\thesubsection}{.75em}{#1}
+\titleformat{\subsubsection}[block]{\normalfont\linespread{1}\fontsize{12}{16}\selectfont\bfseries\itshape\raggedright}{\thesubsubsection}{.75em}{#1}
+\titlespacing{\section}{0pt}{0pt}{7pt}
+\titlespacing{\subsection}{0pt}{5pt}{2pt}
 \titlespacing{\subsubsection}{0pt}{4pt}{0pt}
 \usepackage{tcolorbox}
 \newenvironment{block}[1]
@@ -96,12 +94,11 @@
 \DeclareCaptionFont{reportcaption}{\normalfont\bodyspacing\normalsize}
 \captionsetup{position=top,font=reportcaption,labelfont=bf,textfont=it,
   labelsep=newline,justification=raggedright,singlelinecheck=false,skip=6pt}
-\titleformat{name=\section,numberless}[block]{\normalfont\bfseries\centering}{}{0pt}{#1}
-\newcommand{\sourcecredit}[1]{\par\smallskip{\raggedright\normalfont\small\textit{Nguồn.} #1\par}}
+\titleformat{name=\section,numberless}[block]{\normalfont\linespread{1}\fontsize{18}{23}\selectfont\bfseries\centering\color{sami}}{}{0pt}{#1}
 
 \setcounter{tocdepth}{2}
 \setlength{\emergencystretch}{3em}
-\setlength{\parindent}{1.27cm}
+\setlength{\parindent}{0pt}
 \raggedbottom
 \renewcommand{\floatpagefraction}{.65}
 \renewcommand{\topfraction}{.9}
@@ -117,9 +114,8 @@
 {\compactspacing\input{bia}\par}
 \clearpage
 \bodyspacing
-\rightskip=0pt plus 1fil
+\rightskip=0pt
 \parfillskip=0pt plus 1fil
-\setlength{\parindent}{1.27cm}
 \setlength{\parskip}{0pt}
 \clubpenalty=10000
 \widowpenalty=10000

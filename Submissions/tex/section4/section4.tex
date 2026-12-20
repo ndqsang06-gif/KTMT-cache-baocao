@@ -1,0 +1,848 @@
+% BAO CAO MUC 4 - CAC PHUONG AN THIET KE CACHE
+% Da chinh sua toan bo theo gop y trong fb2_4(Hieu).pdf.
+
+% !TeX program = pdflatex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\makeatletter
+\@ifundefined{l@vietnamese}{\let\l@vietnamese\l@nohyphenation}{}
+\makeatother
+\usepackage[vietnamese]{babel}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage[table]{xcolor}
+\usepackage{array,tabularx}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.geometric,positioning,fit,calc}
+\usepackage{xurl}
+\usepackage[unicode]{hyperref}
+
+\definecolor{headerblue}{RGB}{220, 235, 252}
+\definecolor{sigcol}{HTML}{124E78}
+\definecolor{memcol}{HTML}{4A2574}
+\definecolor{proccol}{HTML}{9B1B30}
+\definecolor{deccol}{HTML}{1B5E3A}
+\definecolor{notecol}{HTML}{8C5319}
+\definecolor{linkcol}{HTML}{164E63}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=sigcol,
+    citecolor=linkcol,
+    urlcolor=linkcol,
+    pdftitle={Các phương án thiết kế Cache},
+    pdfauthor={Bách - Nhóm 16}
+}
+\urlstyle{same}
+
+\tikzset{
+    sig/.style={
+        draw=sigcol,
+        fill=sigcol!16,
+        rounded corners=4pt,
+        inner xsep=5pt,
+        inner ysep=3.5pt,
+        text=black,
+        align=center
+    },
+    mem/.style={
+        draw=memcol,
+        fill=memcol!16,
+        rounded corners=3pt,
+        inner xsep=6pt,
+        inner ysep=4.5pt,
+        text=black,
+        align=center
+    },
+    proc/.style={
+        draw=proccol,
+        fill=proccol!15,
+        rounded corners=2pt,
+        inner xsep=7pt,
+        inner ysep=4.5pt,
+        text=black,
+        align=center
+    },
+    dec/.style={
+        diamond,
+        aspect=2.3,
+        draw=deccol,
+        fill=deccol!18,
+        inner sep=2pt,
+        text=black,
+        align=center
+    },
+    note/.style={
+        draw=notecol,
+        fill=notecol!16,
+        rounded corners=3pt,
+        inner xsep=5pt,
+        inner ysep=3.5pt,
+        text=black,
+        align=center
+    },
+    slot/.style={
+        draw=sigcol,
+        fill=white,
+        rounded corners=2pt,
+        minimum height=7mm,
+        inner xsep=5pt,
+        inner ysep=3pt,
+        text=black,
+        align=center
+    }
+}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\setlength{\aboverulesep}{0pt}
+\setlength{\belowrulesep}{0pt}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{3em}
+\setlist[itemize]{leftmargin=1.5em,itemsep=2pt,topsep=2pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=2pt,topsep=2pt,parsep=0pt}
+
+% Không hiển thị \subsubsection trong ToC
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{3}
+\renewcommand{\thefigure}{\thesection.\arabic{figure}}
+\renewcommand{\thetable}{\thesection.\arabic{table}}
+\renewcommand{\cite}[1]{}
+
+\begin{document}
+
+\setcounter{section}{3}
+
+\section{Các phương án thiết kế Cache}
+\label{sec:cache-design}
+
+Thiết kế bộ nhớ Cache cần giải quyết ba bài toán cốt lõi: xác định vị trí trong Cache được phép nạp và lưu trữ Data block từ bộ nhớ cấp dưới, lựa chọn Cache Line cần loại bỏ khi không còn vị trí trống và cập nhật dữ liệu giữa Cache với bộ nhớ cấp dưới khi có yêu cầu ghi từ CPU. Ba bài toán này tương ứng với phương pháp ánh xạ, chính sách thay thế và chính sách ghi. Mỗi phương án thiết kế đều có sự đánh đổi giữa tỷ lệ Cache Hit, độ trễ tra cứu, lưu lượng truy cập bộ nhớ và độ phức tạp phần cứng.
+
+\subsection{Phương pháp ánh xạ}
+\label{subsec:mapping}
+
+Bộ nhớ Cache được tổ chức thành các Set, mỗi Set bao gồm một hoặc nhiều Way, trong đó mỗi Way lưu trữ một Cache Line có kích thước dữ liệu bằng đúng kích thước một Data block của bộ nhớ cấp dưới.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, font=\scriptsize]
+        % Tiêu đề cột (các Way)
+        \node[font=\footnotesize\bfseries] at (3.2, 3.05) {Way 0};
+        \node[font=\footnotesize\bfseries] at (6.0, 3.05) {Way 1};
+        \node[font=\footnotesize\bfseries] at (8.2, 3.05) {$\cdots$};
+        \node[font=\footnotesize\bfseries] at (10.4, 3.05) {Way $k-1$};
+
+        % Hàng 1: Set 0
+        \fill[memcol!12, rounded corners=3pt] (1.6, 1.85) rectangle (12.0, 2.75);
+        \draw[memcol, rounded corners=3pt] (1.6, 1.85) rectangle (12.0, 2.75);
+        \node[anchor=east, font=\footnotesize\bfseries] at (1.35, 2.30) {Set 0};
+        \node[slot, minimum width=2.2cm] at (3.2, 2.30) {Cache Line};
+        \node[slot, minimum width=2.2cm] at (6.0, 2.30) {Cache Line};
+        \node[font=\normalsize\bfseries] at (8.2, 2.30) {$\cdots$};
+        \node[slot, minimum width=2.2cm] at (10.4, 2.30) {Cache Line};
+
+        % Hàng 2: Set 1
+        \fill[memcol!12, rounded corners=3pt] (1.6, 0.75) rectangle (12.0, 1.65);
+        \draw[memcol, rounded corners=3pt] (1.6, 0.75) rectangle (12.0, 1.65);
+        \node[anchor=east, font=\footnotesize\bfseries] at (1.35, 1.20) {Set 1};
+        \node[slot, minimum width=2.2cm] at (3.2, 1.20) {Cache Line};
+        \node[slot, minimum width=2.2cm] at (6.0, 1.20) {Cache Line};
+        \node[font=\normalsize\bfseries] at (8.2, 1.20) {$\cdots$};
+        \node[slot, minimum width=2.2cm] at (10.4, 1.20) {Cache Line};
+
+        % Hàng 3: Dấu chấm lửng thể hiện nhiều hàng (nhiều Set)
+        \node[font=\normalsize\bfseries] at (1.0, 0.25) {$\vdots$};
+        \foreach \x in {2.2, 2.8, 3.4, 4.0, 4.6, 5.2, 5.8, 6.4, 7.0, 7.6, 8.2, 8.8, 9.4, 10.0, 10.6, 11.2} {
+            \fill[memcol!70] (\x, 0.20) circle (1.3pt);
+        }
+
+        % Hàng 4: Set cuối
+        \fill[memcol!12, rounded corners=3pt] (1.6, -1.25) rectangle (12.0, -0.35);
+        \draw[memcol, rounded corners=3pt] (1.6, -1.25) rectangle (12.0, -0.35);
+        \node[anchor=east, font=\footnotesize\bfseries] at (1.35, -0.80) {Set $S-1$};
+        \node[slot, minimum width=2.2cm] at (3.2, -0.80) {Cache Line};
+        \node[slot, minimum width=2.2cm] at (6.0, -0.80) {Cache Line};
+        \node[font=\normalsize\bfseries] at (8.2, -0.80) {$\cdots$};
+        \node[slot, minimum width=2.2cm] at (10.4, -0.80) {Cache Line};
+    \end{tikzpicture}
+    \caption{Tổ chức tổng quát của bộ nhớ Cache theo Set, Way và Cache Line.}
+    \label{fig:cache_org}
+\end{figure}
+
+Dung lượng của Cache được xác định bởi:
+$$
+    \text{Dung lượng Cache} = \text{Số Set} \times \text{Số Way mỗi Set} \times \text{Kích thước Cache Line}
+$$
+Khi CPU truy cập bộ nhớ, địa chỉ truy cập được phân tách thành các trường để định vị dữ liệu. Trường Offset ở các bit thấp nhất dùng để xác định vị trí byte hoặc word cần truy cập bên trong một Cache Line; các bit cao hơn được chia thành trường Index (nếu có) và trường Tag tùy thuộc vào phương pháp ánh xạ.
+
+\subsubsection{Ánh xạ trực tiếp (Direct Mapping)}
+
+\textbf{Cơ chế hoạt động}
+
+Trong Direct Mapping, mỗi Set chỉ gồm duy nhất 1 Way. Mỗi Data block từ bộ nhớ cấp dưới chỉ được phép ánh xạ vào một Cache Line cố định duy nhất trong Cache thông qua phép chia lấy dư giữa chỉ số Block và tổng số Cache Line:
+$$
+    \text{Chỉ số Cache Line} = (\text{Chỉ số Block trong bộ nhớ}) \bmod (\text{Tổng số Cache Line})
+$$
+Địa chỉ truy cập từ CPU được chia thành ba trường: Tag, Index và Offset. Do mỗi Index chỉ tương ứng với một vị trí duy nhất, bộ điều khiển Cache không cần tìm kiếm trên nhiều vị trí mà chỉ kiểm tra trực tiếp tại Cache Line được chỉ định.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        % A. Sơ đồ ánh xạ vị trí bên trái
+        \node[font=\footnotesize\bfseries] at (2.1, 3.05) {Quy tắc ánh xạ vào Cache (4 Line)};
+        \node[sig, minimum width=2.5cm] (B0) at (0.6, 2.2) {Block 0, 4, 8, \ldots};
+        \node[sig, minimum width=2.5cm] (B1) at (0.6, 1.3) {Block 1, 5, 9, \ldots};
+        \node[sig, minimum width=2.5cm] (B2) at (0.6, 0.4) {Block 2, 6, 10, \ldots};
+        \node[sig, minimum width=2.5cm] (B3) at (0.6, -0.5) {Block 3, 7, 11, \ldots};
+
+        \node[mem, minimum width=1.6cm] (L0) at (3.7, 2.2) {Line 0};
+        \node[mem, minimum width=1.6cm] (L1) at (3.7, 1.3) {Line 1};
+        \node[mem, minimum width=1.6cm] (L2) at (3.7, 0.4) {Line 2};
+        \node[mem, minimum width=1.6cm] (L3) at (3.7, -0.5) {Line 3};
+
+        \draw[->, linkcol] (B0.east) -- (L0.west);
+        \draw[->, linkcol] (B1.east) -- (L1.west);
+        \draw[->, linkcol] (B2.east) -- (L2.west);
+        \draw[->, linkcol] (B3.east) -- (L3.west);
+
+        % Đường ngăn cách
+        \draw[dashed, gray!70] (5.0, -1.0) -- (5.0, 3.2);
+
+        % B. Luồng hoạt động tra cứu bên phải
+        \node[font=\footnotesize\bfseries] at (10.3, 3.05) {Cơ chế tra cứu Direct Mapping};
+
+        % Thanh địa chỉ
+        \fill[headerblue!50] (5.8, 2.05) rectangle (12.4, 2.55);
+        \draw[sigcol] (5.8, 2.05) rectangle (8.3, 2.55) node[pos=0.5] {\textbf{Tag}};
+        \draw[sigcol] (8.3, 2.05) rectangle (10.4, 2.55) node[pos=0.5] {\textbf{Index}};
+        \draw[sigcol] (10.4, 2.05) rectangle (12.4, 2.55) node[pos=0.5] {\textbf{Offset}};
+
+        \node[mem] (LINE) at (9.35, 0.95) {Cache Line tại \texttt{Index}:\\{[} \textbf{Valid} \textbar\ \textbf{Tag lưu trữ} \textbar\ \textbf{Data block} {]}};
+        \draw[->, linkcol] (9.35, 2.05) -- node[right, inner sep=2pt] {Chọn 1 Line} (LINE.north);
+
+        \node[dec, aspect=2.4] (CMP) at (7.4, -1) {\texttt{Valid = 1} và\\\texttt{Tag == Tag lưu trữ}?};
+
+        \draw[->, linkcol] (LINE.south) -| (CMP.north);
+
+        \node[proc] (HIT) at (12.8, -0.5) {\textbf{Cache Hit}: Dùng \texttt{Offset}\\trích xuất dữ liệu từ Line};
+        \node[note] (MISS) at (12.8, -1.5) {\textbf{Cache Miss}: Nạp Block mới\\vào đúng Line này};
+
+        \draw[->, linkcol] (CMP.east) -- ++(0.35,0) |- node[pos=0.7, above, inner sep=1.5pt] {Đúng} (HIT.west);
+        \draw[->, linkcol] (CMP.east) -- ++(0.35,0) |- node[pos=0.7, below, inner sep=1.5pt] {Sai} (MISS.west);
+    \end{tikzpicture}
+    \caption{Quy tắc ánh xạ và cơ chế tra cứu của phương pháp Direct Mapping.}
+    \label{fig:direct}
+\end{figure}
+
+Khi có yêu cầu truy cập, bộ điều khiển Cache thực hiện theo trình tự:
+\begin{enumerate}
+    \item Sử dụng Index trong địa chỉ để chọn ra duy nhất một Cache Line tương ứng.
+    \item Đọc Valid bit và Tag đang lưu tại Cache Line đó, so sánh với Tag của địa chỉ yêu cầu.
+    \item Nếu Valid bit bằng 1 và hai giá trị Tag trùng khớp, truy cập là Cache Hit; dùng Offset để chọn đúng word hoặc byte dữ liệu trong Cache Line.
+    \item Nếu Valid bit bằng 0 hoặc Tag không khớp, truy cập là Cache Miss; bộ điều khiển tiến hành xử lý theo chính sách đọc/ghi và nạp Data block mới đè vào chính Cache Line cố định đó.
+\end{enumerate}
+
+\textbf{Ưu điểm}
+\begin{itemize}
+    \item Vị trí ánh xạ cố định giúp xác định ngay Cache Line cần kiểm tra chỉ bằng Index.
+    \item Phần cứng đơn giản, độ trễ tra cứu thấp do chỉ cần sử dụng một bộ so sánh Tag duy nhất và không cần mạch chọn đường dữ liệu giữa nhiều Way hay thuật toán chọn Line thay thế.
+\end{itemize}
+
+\textbf{Nhược điểm}
+\begin{itemize}
+    \item Tính linh hoạt thấp: mỗi Data block chỉ có một vị trí đặt duy nhất, không thể chuyển sang các Cache Line khác ngay cả khi các vị trí đó đang trống.
+    \item Dễ xảy ra xung đột vị trí (Conflict Miss) khi chương trình truy cập luân phiên nhiều Data block khác nhau có cùng Index, khiến chúng liên tục thay thế lẫn nhau.
+\end{itemize}
+
+\subsubsection{Ánh xạ liên kết toàn phần (Fully Associative)}
+
+\textbf{Cơ chế hoạt động}
+
+Trong Fully Associative, toàn bộ Cache được coi là một Set duy nhất chứa tất cả các Cache Line. Một Data block từ bộ nhớ cấp dưới được phép nạp vào bất kỳ Cache Line nào trong toàn bộ Cache. Do không cần xác định chỉ số Set, địa chỉ truy cập chỉ chia thành hai trường là Tag và Offset. Để xác định dữ liệu có trong Cache hay không, Tag của địa chỉ cần được đem so sánh đồng thời với Tag của tất cả các Cache Line hiện có.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        % A. Quy tắc đặt block bên trái
+        \node[font=\footnotesize\bfseries] at (2.1, 2.8) {Quy tắc ánh xạ vào Cache};
+        \node[sig, minimum width=2.2cm, minimum height=0.8cm] (BLK) at (0.6, 0.85) {Data block\\từ bộ nhớ};
+
+        \node[mem, minimum width=1.7cm] (FL0) at (3.7, 2.1) {Line 0};
+        \node[mem, minimum width=1.7cm] (FL1) at (3.7, 1.25) {Line 1};
+        \node[mem, minimum width=1.7cm] (FL2) at (3.7, 0.4) {Line 2};
+        \node[mem, minimum width=1.7cm] (FL3) at (3.7, -0.45) {Line 3};
+
+        \draw[->, linkcol] (BLK.east) -- (FL0.west);
+        \draw[->, linkcol] (BLK.east) -- (FL1.west);
+        \draw[->, linkcol] (BLK.east) -- (FL2.west);
+        \draw[->, linkcol] (BLK.east) -- (FL3.west);
+        \node[align=center, text=black] at (2.1, -1.05) {Có thể đặt vào\\bất kỳ Cache Line nào};
+
+        % Đường ngăn cách
+        \draw[dashed, gray!70] (5.0, -1.3) -- (5.0, 3.0);
+
+        % B. Cơ chế so sánh song song bên phải
+        \node[font=\footnotesize\bfseries] at (10.3, 2.8) {Cơ chế tra cứu Fully Associative};
+
+        % Thanh địa chỉ
+        \fill[headerblue!50] (6.0, 1.85) rectangle (12.2, 2.35);
+        \draw[sigcol] (6.0, 1.85) rectangle (10.0, 2.35) node[pos=0.5] {\textbf{Tag}};
+        \draw[sigcol] (10.0, 1.85) rectangle (12.2, 2.35) node[pos=0.5] {\textbf{Offset}};
+
+        \node[proc, minimum width=5.6cm] (CMPALL) at (9.1, 0.8) {So sánh đồng thời \texttt{Tag} yêu cầu với\\toàn bộ các Cache Line có \texttt{Valid = 1}};
+        \draw[->, linkcol] (8.0, 1.85) -- (8.0, 1.25);
+
+        \node[dec, aspect=2.4] (ANY) at (7.5, -1) {Có Line nào\\khớp Tag?};
+        \draw[->, linkcol] (CMPALL.south) -| (ANY.north);
+
+        \node[proc] (FHIT) at (12.2, -0.5) {\textbf{Cache Hit}: Chọn dữ liệu\\từ Line khớp theo \texttt{Offset}};
+        \node[note] (FMISS) at (12.4, -1.5) {\textbf{Cache Miss}: Chọn Line trống\\hoặc chọn nạn nhân toàn Cache};
+
+        \draw[->, linkcol] (ANY.east) -- ++(0.35,0) |- node[pos=0.7, above, inner sep=1.5pt] {Đúng} (FHIT.west);
+        \draw[->, linkcol] (ANY.east) -- ++(0.35,0) |- node[pos=0.7, below, inner sep=1.5pt] {Sai} (FMISS.west);
+    \end{tikzpicture}
+    \caption{Quy tắc ánh xạ và cơ chế so sánh Tag toàn phần của Fully Associative.}
+    \label{fig:fully}
+\end{figure}
+
+Khi cần nạp một Data block mới vào Cache:
+\begin{enumerate}
+    \item Bộ điều khiển kiểm tra Valid bit của tất cả các Cache Line; nếu còn Cache Line chưa hợp lệ (Valid = 0) thì ưu tiên nạp Data block mới vào vị trí đó.
+    \item Nếu toàn bộ các Cache Line trong Cache đều đã hợp lệ (Valid = 1), chính sách thay thế sẽ được kích hoạt để chọn một Cache Line nạn nhân trong phạm vi toàn Cache.
+\end{enumerate}
+
+\textbf{Ưu điểm}
+\begin{itemize}
+    \item Tối ưu không gian lưu trữ: một Data block mới luôn có thể được nạp vào mà không cần thay thế chừng nào trong Cache vẫn còn Cache Line trống.
+    \item Loại bỏ hoàn toàn hiện tượng Conflict Miss, các Data block bất kỳ đều có thể cùng tồn tại đồng thời ở các Cache Line khác nhau.
+\end{itemize}
+
+\textbf{Nhược điểm}
+\begin{itemize}
+    \item Đòi hỏi số lượng bộ so sánh Tag song song bằng đúng tổng số Cache Line cùng mạch hợp kênh (MUX) kích thước lớn, làm tăng mạnh diện tích phần cứng, công suất tiêu thụ và độ trễ khi quy mô Cache lớn.
+    \item Vẫn xảy ra Cache Miss khi truy cập dữ liệu lần đầu (Cold Miss) hoặc khi tập dữ liệu làm việc vượt quá tổng dung lượng của Cache (Capacity Miss).
+\end{itemize}
+
+\subsubsection{Ánh xạ liên kết tập hợp (Set-Associative)}
+
+\textbf{Cơ chế hoạt động}
+
+Phương pháp $k$-way Set-Associative là sự kết hợp giữa Direct Mapping và Fully Associative. Toàn bộ Cache được chia thành nhiều Set, mỗi Set chứa $k$ Way (tương ứng $k$ Cache Line trong một Set). Một Data block từ bộ nhớ cấp dưới trước hết được ánh xạ cố định vào một Set duy nhất theo quy tắc chia lấy dư:
+$$
+    \text{Chỉ số Set} = (\text{Chỉ số Block trong bộ nhớ}) \bmod (\text{Tổng số Set})
+$$
+Bên trong Set đã được xác định, Data block có thể được đặt tự do vào bất kỳ Way nào của Set đó. Địa chỉ truy cập được chia thành ba trường: Tag, Index và Offset.
+
+\begin{figure}[H]
+    \centering
+    \resizebox{\textwidth}{!}{%
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        % A. Tổ chức Set và Way bên trái
+        \node[font=\footnotesize\bfseries] at (2.2, 2.95) {Ánh xạ vào Cache (2-way 2 Set)};
+        \node[sig, minimum width=2.2cm] (BE) at (0.65, 1.65) {Block 0, 2, 4, \ldots};
+        \node[sig, minimum width=2.2cm] (BO) at (0.65, -0.25) {Block 1, 3, 5, \ldots};
+
+        % Set 0
+        \fill[memcol!10, rounded corners=3pt] (2.45, 0.95) rectangle (4.75, 2.45);
+        \draw[memcol, rounded corners=3pt] (2.45, 0.95) rectangle (4.75, 2.45);
+        \node[font=\scriptsize\bfseries, text=memcol] at (3.6, 2.22) {Set 0};
+        \node[slot, minimum width=0.95cm] at (3.05, 1.5) {Way 0};
+        \node[slot, minimum width=0.95cm] at (4.15, 1.5) {Way 1};
+
+        % Set 1
+        \fill[memcol!10, rounded corners=3pt] (2.45, -0.95) rectangle (4.75, 0.55);
+        \draw[memcol, rounded corners=3pt] (2.45, -0.95) rectangle (4.75, 0.55);
+        \node[font=\scriptsize\bfseries, text=memcol] at (3.6, 0.32) {Set 1};
+        \node[slot, minimum width=0.95cm] at (3.05, -0.4) {Way 0};
+        \node[slot, minimum width=0.95cm] at (4.15, -0.4) {Way 1};
+
+        \draw[->, linkcol] (BE.east) -- (2.45, 1.65);
+        \draw[->, linkcol] (BO.east) -- (2.45, -0.25);
+
+        % Đường ngăn cách
+        \draw[dashed, gray!70] (5.05, -1.25) -- (5.05, 3.1);
+
+        % B. Luồng hoạt động tra cứu bên phải
+        \node[font=\footnotesize\bfseries] at (10.1, 2.95) {Cơ chế tra cứu $k$-way Set-Associative};
+
+        % Thanh địa chỉ
+        \fill[headerblue!50] (5.6, 1.95) rectangle (12.2, 2.45);
+        \draw[sigcol] (5.6, 1.95) rectangle (8.1, 2.45) node[pos=0.5] {\textbf{Tag}};
+        \draw[sigcol] (8.1, 1.95) rectangle (10.2, 2.45) node[pos=0.5] {\textbf{Index}};
+        \draw[sigcol] (10.2, 1.95) rectangle (12.2, 2.45) node[pos=0.5] {\textbf{Offset}};
+
+        \node[mem] (SET) at (9.15, 0.95) {Đọc đồng thời $k$ Way của Set:\\Way $0 \dots$ Way $k-1$ (\texttt{Valid}, \texttt{Tag}, \texttt{Data})};
+        \draw[->, linkcol] (9.15, 1.95) -- node[right, inner sep=2pt] {Chọn 1 Set} (SET.north);
+
+        \node[dec, aspect=2.3] (SCMP) at (7.2, -1) {So sánh song song\\$k$ Tag trong Set};
+
+        \draw[->, linkcol] (SET.south) -| (SCMP.north);
+
+        \node[proc] (SHIT) at (13.5, -0.5) {\textbf{Cache Hit}: Chọn Way trúng\\và trích xuất word theo \texttt{Offset}};
+        \node[note] (SMISS) at (13.5, -1.5) {\textbf{Cache Miss}: Chọn Way trống\\hoặc thay thế 1 trong $k$ Way};
+
+        \draw[->, linkcol] (SCMP.east) -- ++(0.25,0) |- node[pos=0.7, above, inner sep=1.5pt] {Có Way khớp} (SHIT.west);
+        \draw[->, linkcol] (SCMP.east) -- ++(0.25,0) |- node[pos=0.7, below, inner sep=1.5pt] {Không khớp} (SMISS.west);
+    \end{tikzpicture}%
+    }
+    \caption{Quy tắc ánh xạ và cơ chế tra cứu của phương pháp $k$-way Set-Associative.}
+    \label{fig:set}
+\end{figure}
+
+Quá trình tra cứu trong $k$-way Set-Associative diễn ra như sau:
+\begin{enumerate}
+    \item Index được giải mã và chọn ra một Set duy nhất trong Cache.
+    \item Tại Set được chọn, Tag và Valid bit của cả $k$ Way được đọc đồng thời và đưa vào $k$ bộ so sánh song song với Tag của địa chỉ yêu cầu.
+    \item Nếu có một Way trong Set có Valid bit bằng 1 và Tag trùng khớp, truy cập đạt Cache Hit; mạch chọn dữ liệu sẽ lấy Cache Line từ Way trúng đó và trích xuất dữ liệu theo trường Offset.
+    \item Nếu cả $k$ Way trong Set đều không khớp, truy cập bị Cache Miss; Data block mới sẽ được nạp vào một Way chưa hợp lệ trong Set đó, hoặc thay thế một trong $k$ Way theo chính sách thay thế nếu Set đã đầy.
+\end{enumerate}
+
+\textbf{Ưu điểm}
+\begin{itemize}
+    \item Cho phép tối đa $k$ Data block có cùng Index cùng tồn tại đồng thời trong một Set, giảm đáng kể tỷ lệ Conflict Miss so với Direct Mapping.
+    \item Giới hạn phạm vi so sánh Tag song song chỉ trong $k$ Way của một Set thay vì toàn bộ Cache, giúp chi phí phần cứng và tốc độ tra cứu hợp lý hơn nhiều so với Fully Associative.
+\end{itemize}
+
+\textbf{Nhược điểm}
+\begin{itemize}
+    \item Phức tạp hơn Direct Mapping do cần $k$ bộ so sánh Tag song song, bộ hợp kênh chọn dữ liệu giữa $k$ Way và mạch điều khiển chính sách thay thế trong mỗi Set.
+    \item Khi số lượng Data block cùng ánh xạ vào một Set được truy cập liên tiếp vượt quá số Way, hiện tượng Conflict Miss vẫn có thể xảy ra.
+\end{itemize}
+
+\subsubsection{So sánh các phương pháp ánh xạ}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, font=\small]
+        % Direct Mapping
+        \node[anchor=east, font=\small\bfseries] at (-0.3, 0) {Direct Mapping};
+        \fill[headerblue!45] (0, -0.3) rectangle (4.2, 0.3);
+        \fill[sigcol!18] (4.2, -0.3) rectangle (7.2, 0.3);
+        \fill[white] (7.2, -0.3) rectangle (9.2, 0.3);
+        \draw[sigcol] (0, -0.3) rectangle (4.2, 0.3) node[pos=0.5] {\textbf{Tag}};
+        \draw[sigcol] (4.2, -0.3) rectangle (7.2, 0.3) node[pos=0.5] {\textbf{Index}};
+        \draw[sigcol] (7.2, -0.3) rectangle (9.2, 0.3) node[pos=0.5] {\textbf{Offset}};
+
+        % Fully Associative
+        \node[anchor=east, font=\small\bfseries] at (-0.3, -1.0) {Fully Associative};
+        \fill[headerblue!45] (0, -1.3) rectangle (7.2, -0.7);
+        \fill[white] (7.2, -1.3) rectangle (9.2, -0.7);
+        \draw[sigcol] (0, -1.3) rectangle (7.2, -0.7) node[pos=0.5] {\textbf{Tag}};
+        \draw[sigcol] (7.2, -1.3) rectangle (9.2, -0.7) node[pos=0.5] {\textbf{Offset}};
+
+        % Set-Associative
+        \node[anchor=east, font=\small\bfseries] at (-0.3, -2.0) {Set-Associative};
+        \fill[headerblue!45] (0, -2.3) rectangle (4.7, -1.7);
+        \fill[sigcol!18] (4.7, -2.3) rectangle (7.2, -1.7);
+        \fill[white] (7.2, -2.3) rectangle (9.2, -1.7);
+        \draw[sigcol] (0, -2.3) rectangle (4.7, -1.7) node[pos=0.5] {\textbf{Tag}};
+        \draw[sigcol] (4.7, -2.3) rectangle (7.2, -1.7) node[pos=0.5] {\textbf{Index}};
+        \draw[sigcol] (7.2, -2.3) rectangle (9.2, -1.7) node[pos=0.5] {\textbf{Offset}};
+    \end{tikzpicture}
+    \caption{Cấu trúc phân chia các trường địa chỉ theo từng phương pháp ánh xạ.}
+    \label{fig:address}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{@{}P{3.1cm}YYY@{}}
+        \toprule
+        \rowcolor{headerblue} \textbf{Tiêu chí} & \textbf{Direct Mapping} & \textbf{Fully Associative} & \textbf{Set-Associative} \\
+        \midrule
+        Các trường địa chỉ & Tag, Index, Offset & Tag, Offset & Tag, Index, Offset \\
+        Độ rộng Index & $\log_2(\text{Số Cache Line})$ & Không có (0 bit) & $\log_2(\text{Số Set})$ \\
+        Vị trí Data block & 1 Cache Line cố định & Bất kỳ Cache Line nào trong Cache & Bất kỳ Way nào trong Set được chọn \\
+        Số bộ so sánh Tag song song & 1 & Tổng số Cache Line & Số Way trên một Set \\
+        Conflict Miss & Cao & Không xảy ra & Thấp, giảm khi tăng số Way \\
+        Phạm vi chọn Line thay thế & Không cần chọn (vị trí cố định) & Toàn bộ Cache & Trong các Way của Set \\
+        Độ phức tạp phần cứng & Thấp nhất & Cao nhất & Trung bình, cân bằng theo số Way \\
+        \bottomrule
+    \end{tabularx}
+    \caption{So sánh ba phương pháp ánh xạ trên cùng dung lượng và kích thước Cache Line.}
+    \label{tab:mapping}
+\end{table}
+
+\subsection{Chính sách thay thế}
+\label{subsec:replacement}
+
+Khi xảy ra Cache Miss và cần nạp một Data block mới vào Cache, bộ điều khiển trước hết sẽ kiểm tra các vị trí được phép đặt; nếu còn Cache Line chưa hợp lệ (Valid = 0) thì luôn ưu tiên nạp dữ liệu vào Cache Line trống đó. Trong trường hợp tất cả các Cache Line được phép đặt đều đã hợp lệ (Valid = 1), bộ điều khiển bắt buộc phải sử dụng một chính sách thay thế để chọn ra một Cache Line nạn nhân (Victim) nhằm loại bỏ và lấy chỗ cho Data block mới.
+
+\subsubsection{LRU (Least Recently Used)}
+
+\textbf{Cơ chế hoạt động}
+\begin{enumerate}
+    \item Bộ điều khiển duy trì thông tin theo dõi thứ tự truy cập gần nhất giữa các Way trong cùng một Set.
+    \item Mỗi khi có một lượt truy cập vào Set (bao gồm cả khi nạp Line mới lẫn khi xảy ra Read Hit hoặc Write Hit), trạng thái lịch sử được cập nhật lại để đánh dấu Way vừa truy cập là mới được sử dụng nhất (Most Recently Used -- MRU).
+    \item Khi Set đã đầy và cần thay thế, Way nào có thời gian không được truy cập lâu nhất (Least Recently Used -- LRU) sẽ được chọn làm nạn nhân để loại bỏ.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \node[proc, minimum width=3.4cm] (ACC) at (1.5, 0.8) {Truy cập Way trong Set\\(Cache Hit hoặc Refill)};
+        \node[mem, minimum width=4.6cm] (HIST) at (7.0, 0.8) {Cập nhật thứ tự sử dụng của Set:\\{[} \textbf{MRU} $\rightarrow \dots \rightarrow$ \textbf{LRU} {]}};
+        \node[dec, aspect=2.2] (FULL) at (7.0, -0.75) {Miss khi Set đầy?};
+        \node[note, minimum width=3.8cm] (VIC) at (12.1, -0.75) {Chọn Way ở vị trí \textbf{LRU}\\làm nạn nhân để thay thế};
+
+        \draw[->, linkcol] (ACC.east) -- (HIST.west);
+        \draw[->, linkcol] (HIST.south) -- (FULL.north);
+        \draw[->, linkcol] (FULL.east) -- node[above, inner sep=1.5pt] {Đúng} (VIC.west);
+    \end{tikzpicture}
+    \caption{Cơ chế cập nhật lịch sử truy cập và chọn Way thay thế của chính sách LRU.}
+    \label{fig:lru_mech}
+\end{figure}
+
+\textbf{Ưu điểm}
+\begin{itemize}
+    \item Khai thác trực tiếp tính cục bộ về thời gian (Temporal Locality) của chương trình, ưu tiên giữ lại các dữ liệu vừa mới được CPU sử dụng nên thường đạt tỷ lệ Cache Hit cao.
+\end{itemize}
+
+\textbf{Nhược điểm}
+\begin{itemize}
+    \item Cần lưu trữ thêm các bit trạng thái lịch sử cho từng Set và phải cập nhật trạng thái này ở mọi chu kỳ truy cập Cache Hit.
+    \item Chi phí phần cứng và độ phức tạp của mạch cập nhật trạng thái LRU chính xác rất lớn khi số lượng Way trong mỗi Set lớn.
+\end{itemize}
+
+\subsubsection{FIFO (First In, First Out)}
+
+\textbf{Cơ chế hoạt động}
+\begin{enumerate}
+    \item Bộ điều khiển theo dõi thứ tự các Cache Line được nạp từ bộ nhớ cấp dưới vào trong cùng một Set theo cơ chế hàng đợi.
+    \item Khi xảy ra Cache Hit trên một Way đã có trong Set, thứ tự nạp của các Way được giữ nguyên và không có bất kỳ cập nhật trạng thái nào.
+    \item Khi Set đã đầy và cần thay thế, Way nào được nạp sớm nhất (lâu đời nhất) sẽ bị loại bỏ, sau đó con trỏ thay thế dịch chuyển sang vị trí kế tiếp.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \node[sig, minimum width=3.2cm] (HIT) at (1.5, 1.15) {Khi xảy ra Cache Hit};
+        \node[proc, minimum width=3.5cm] (KEEP) at (5.9, 1.15) {Giữ nguyên con trỏ\\thứ tự nạp \texttt{fifo\_ptr}};
+
+        \node[sig, minimum width=3.2cm] (MISS) at (1.5, -0.15) {Khi Miss trên Set đầy};
+        \node[proc, minimum width=3.5cm] (REP) at (5.9, -0.15) {Thay thế Way tại \texttt{fifo\_ptr}\\(Way nạp vào sớm nhất)};
+        \node[mem, minimum width=3.6cm] (INC) at (11.2, -0.15) {Tăng con trỏ vòng:\\\texttt{fifo\_ptr} $\leftarrow (\texttt{fifo\_ptr} + 1) \bmod k$};
+
+        \draw[->, linkcol] (HIT.east) -- (KEEP.west);
+        \draw[->, linkcol] (MISS.east) -- (REP.west);
+        \draw[->, linkcol] (REP.east) -- (INC.west);
+    \end{tikzpicture}
+    \caption{Cơ chế quản lý con trỏ vòng theo thứ tự nạp của chính sách FIFO.}
+    \label{fig:fifo_mech}
+\end{figure}
+
+\textbf{Ưu điểm}
+\begin{itemize}
+    \item Mạch điều khiển đơn giản hơn LRU do chỉ cần quản lý một con trỏ vòng theo từng Set.
+    \item Không phát sinh thao tác cập nhật metadata khi xảy ra Cache Hit, giúp đường xử lý Hit gọn nhẹ.
+\end{itemize}
+
+\textbf{Nhược điểm}
+\begin{itemize}
+    \item Không phản ánh tần suất hay mức độ sử dụng gần đây của dữ liệu; một Cache Line dù đang được CPU truy cập liên tục vẫn bị loại bỏ nếu nó là Line được nạp vào Set sớm nhất.
+\end{itemize}
+
+\subsubsection{Random}
+
+\textbf{Cơ chế hoạt động}
+\begin{enumerate}
+    \item Hệ thống sử dụng một bộ sinh số ngẫu nhiên hoặc giả ngẫu nhiên (chẳng hạn thanh ghi dịch phản hồi tuyến tính LFSR hoặc bộ sinh Xorshift) để tạo chỉ số Way nạn nhân.
+    \item Khi Set đã đầy và cần thay thế, bộ điều khiển lấy trực tiếp chỉ số Way do bộ sinh ngẫu nhiên cung cấp tại thời điểm đó để làm nạn nhân thay thế, hoàn toàn không phụ thuộc vào thứ tự nạp hay lịch sử truy cập.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \node[mem, minimum width=3.5cm] (PRNG) at (1.8, 0) {Bộ sinh giả ngẫu nhiên\\(LFSR / Xorshift)};
+        \node[sig, minimum width=2.8cm] (VIC) at (6.3, 0) {Chỉ số Way ngẫu nhiên\\\texttt{victim}};
+        \node[proc, minimum width=4.2cm] (REP) at (11.3, 0) {Khi Miss trên Set đầy:\\Thay thế Way tại \texttt{victim}\\và cập nhật bước bộ sinh};
+
+        \draw[->, linkcol] (PRNG.east) -- (VIC.west);
+        \draw[->, linkcol] (VIC.east) -- (REP.west);
+    \end{tikzpicture}
+    \caption{Cơ chế chọn Way thay thế bằng bộ sinh giả ngẫu nhiên của chính sách Random.}
+    \label{fig:random_mech}
+\end{figure}
+
+\textbf{Ưu điểm}
+\begin{itemize}
+    \item Không tốn bộ nhớ lưu trữ trạng thái cho từng Set và không cần mạch cập nhật khi Cache Hit.
+    \item Triển khai phần cứng rất đơn giản, dễ mở rộng cho Cache có số lượng Set và số Way lớn.
+\end{itemize}
+
+\textbf{Nhược điểm}
+\begin{itemize}
+    \item Mang tính ngẫu nhiên nên có thể loại bỏ nhầm Cache Line vừa mới được nạp hoặc đang được CPU sử dụng thường xuyên.
+    \item Hiệu năng phụ thuộc vào đặc tính truy cập của chương trình và giá trị khởi tạo (Seed) của bộ sinh giả ngẫu nhiên.
+\end{itemize}
+
+\subsubsection{Bảng so sánh các chính sách thay thế}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{@{}P{3.0cm}YYY@{}}
+        \toprule
+        \rowcolor{headerblue} \textbf{Tiêu chí} & \textbf{LRU} & \textbf{FIFO} & \textbf{Random} \\
+        \midrule
+        Căn cứ chọn nạn nhân & Way lâu nhất không được truy cập & Way được nạp vào Set sớm nhất & Way theo chỉ số ngẫu nhiên \\
+        Thao tác khi xảy ra Cache Hit & Phải cập nhật lại thứ tự truy cập & Không thay đổi trạng thái & Không thay đổi trạng thái \\
+        Thông tin trạng thái cần lưu & Lịch sử thứ tự sử dụng theo từng Set & Con trỏ thứ tự nạp theo từng Set & Không có \\
+        Độ phức tạp phần cứng & Cao, tăng mạnh khi số Way lớn & Trung bình & Thấp nhất \\
+        Đặc điểm hiệu năng & Tận dụng tốt tính cục bộ thời gian & Phụ thuộc thứ tự nạp dữ liệu & Phụ thuộc tải làm việc và bộ sinh \\
+        Hạn chế chính & Tốn tài nguyên lưu trữ và logic cập nhật & Có thể loại nhầm Line vừa mới được Hit & Có thể loại nhầm Line đang dùng thường xuyên \\
+        \bottomrule
+    \end{tabularx}
+    \caption{So sánh ba chính sách thay thế trong phạm vi một Set đã đầy.}
+    \label{tab:replacement}
+\end{table}
+
+\subsection{Chính sách ghi}
+\label{subsec:write}
+
+Khi CPU thực hiện thao tác ghi dữ liệu, bộ nhớ Cache cần quy định rõ cách thức cập nhật dữ liệu giữa Cache và bộ nhớ cấp dưới trong hai trường hợp: khi địa chỉ cần ghi đã có sẵn trong Cache (Write Hit) và khi địa chỉ cần ghi chưa có trong Cache (Write Miss).
+
+\subsubsection{Chính sách xử lý khi Write Hit}
+
+Khi xảy ra Write Hit, dữ liệu tại vị trí tương ứng trong Cache luôn được cập nhật. Tuy nhiên, thời điểm đồng bộ dữ liệu mới đó xuống bộ nhớ cấp dưới được quyết định bởi một trong hai phương án: Write-Through hoặc Write-Back.
+
+\textbf{a) Write-Through}
+
+\textbf{Cơ chế hoạt động}
+\begin{enumerate}
+    \item Khi phát hiện Write Hit, bộ điều khiển ghi cập nhật dữ liệu mới vào đúng word hoặc byte được chọn trong Cache Line trúng.
+    \item Đồng thời, yêu cầu ghi cùng dữ liệu đó được chuyển trực tiếp xuống bộ nhớ cấp dưới để cập nhật ngay lập tức (có thể đi qua một hàng đợi đệm ghi Write Buffer nếu hệ thống hỗ trợ để giảm thời gian chờ của CPU).
+    \item Thao tác ghi hoàn tất khi dữ liệu đã được tiếp nhận theo quy tắc giao tiếp giữa Cache và bộ nhớ cấp dưới.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \node[sig, minimum width=2.5cm] (CPU) at (0.8, 0) {CPU yêu cầu ghi\\(\texttt{address}, \texttt{write\_data})};
+        \node[proc, minimum width=3.1cm] (CACHE) at (4.6, 0) {\textbf{Cache (Write Hit)}\\Cập nhật dữ liệu vào\\Way trúng ngay lập tức};
+        \node[note, dashed, minimum width=2.4cm] (BUF) at (8.4, 0) {Write Buffer\\(tùy chọn)};
+        \node[mem, minimum width=2.8cm] (MEM) at (12.1, 0) {\textbf{Bộ nhớ cấp dưới}\\Cập nhật đồng bộ\\dữ liệu mới};
+
+        \draw[->, linkcol] (CPU.east) -- (CACHE.west);
+        \draw[->, linkcol] (CACHE.east) -- (BUF.west);
+        \draw[->, linkcol] (BUF.east) -- (MEM.west);
+    \end{tikzpicture}
+    \caption{Luồng cập nhật dữ liệu đồng thời vào Cache và bộ nhớ cấp dưới của chính sách Write-Through.}
+    \label{fig:wt}
+\end{figure}
+
+\textbf{Ưu điểm}
+\begin{itemize}
+    \item Đảm bảo dữ liệu tại bộ nhớ cấp dưới luôn đồng nhất với dữ liệu trong Cache sau mỗi thao tác ghi.
+    \item Không cần sử dụng Dirty bit cho mỗi Cache Line; khi cần thay thế một Cache Line để nạp Block mới, bộ điều khiển có thể ghi đè trực tiếp mà không phát sinh bước ghi trả dữ liệu cũ.
+\end{itemize}
+
+\textbf{Nhược điểm}
+\begin{itemize}
+    \item Mọi thao tác ghi trúng đều tạo ra yêu cầu ghi xuống bộ nhớ cấp dưới, làm tăng lưu lượng truyền trên bus bộ nhớ.
+    \item Nếu không sử dụng Write Buffer (hoặc khi Write Buffer đã đầy), CPU phải tạm dừng nhiều chu kỳ để chờ bộ nhớ cấp dưới hoàn tất thao tác ghi.
+\end{itemize}
+
+\textbf{b) Write-Back}
+
+\textbf{Cơ chế hoạt động}
+\begin{enumerate}
+    \item Khi phát hiện Write Hit, bộ điều khiển chỉ cập nhật dữ liệu mới vào Cache Line tương ứng trong Cache và bật bit trạng thái bẩn (Dirty bit = 1) của Cache Line đó.
+    \item Dữ liệu mới chưa được ghi xuống bộ nhớ cấp dưới ngay tại thời điểm này; bộ nhớ cấp dưới tạm thời vẫn giữ bản sao cũ.
+    \item Khi Cache Line đó bị chọn làm nạn nhân để thay thế bởi một Data block khác, bộ điều khiển kiểm tra Dirty bit: nếu Dirty = 1 thì toàn bộ Cache Line đã sửa đổi phải được ghi trả xuống bộ nhớ cấp dưới trước khi nạp Data block mới đè lên.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \node[sig, minimum width=2.5cm] (CPU) at (0.8, 0.5) {CPU yêu cầu ghi\\(\texttt{address}, \texttt{write\_data})};
+        \node[proc, minimum width=3.5cm] (CACHE) at (5.1, 0.5) {\textbf{Cache (Write Hit)}\\Chỉ cập nhật dữ liệu tại Cache\\và đặt \texttt{Dirty = 1}};
+        \node[mem, minimum width=3.2cm] (MEM) at (10.6, 0.5) {\textbf{Bộ nhớ cấp dưới}\\Chưa cập nhật ngay\\(tạm giữ dữ liệu cũ)};
+
+        \draw[->, linkcol] (CPU.east) -- (CACHE.west);
+        \draw[->, linkcol, densely dashed] (CACHE.south) -- ++(0,-0.65) -|
+            node[pos=0.25, below, inner sep=2pt, text=black] {Chỉ ghi trả Cache Line xuống cấp dưới khi Line có \texttt{Dirty = 1} bị thay thế}
+            (MEM.south);
+    \end{tikzpicture}
+    \caption{Luồng cập nhật tại chỗ và trì hoãn ghi trả xuống bộ nhớ cấp dưới của chính sách Write-Back.}
+    \label{fig:wb}
+\end{figure}
+
+\textbf{Ưu điểm}
+\begin{itemize}
+    \item Thao tác Write Hit diễn ra hoàn toàn ở tốc độ của Cache mà không phải chờ bộ nhớ cấp dưới.
+    \item Nhiều thao tác ghi liên tiếp vào cùng một Cache Line được gộp lại thành một lần ghi trả duy nhất khi Line đó bị thay thế, giúp tiết kiệm đáng kể băng thông bộ nhớ.
+\end{itemize}
+
+\textbf{Nhược điểm}
+\begin{itemize}
+    \item Phải bổ sung thêm Dirty bit cho từng Cache Line và trang bị đường dữ liệu ghi trả cả Cache Line xuống bộ nhớ cấp dưới.
+    \item Quá trình xử lý Cache Miss phức tạp và kéo dài hơn khi Cache Line nạn nhân có Dirty = 1, do phải thực hiện tuần tự cả thao tác ghi trả Line bẩn lẫn thao tác nạp Line mới.
+\end{itemize}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{@{}P{3.2cm}YY@{}}
+        \toprule
+        \rowcolor{headerblue} \textbf{Tiêu chí} & \textbf{Write-Through} & \textbf{Write-Back} \\
+        \midrule
+        Thời điểm cập nhật cấp dưới & Ngay lập tức trong mỗi lượt ghi & Trì hoãn cho đến khi Cache Line bị thay thế \\
+        Sử dụng Dirty bit & Không & Có \\
+        Lưu lượng ghi xuống cấp dưới & Cao & Thấp, gộp nhiều lần sửa thành một lần ghi trả \\
+        Xử lý khi thay thế Line & Ghi đè trực tiếp không cần ghi trả & Phải ghi trả xuống cấp dưới nếu Dirty = 1 \\
+        Độ phức tạp bộ điều khiển & Đơn giản & Phức tạp hơn do thêm trạng thái ghi trả \\
+        \bottomrule
+    \end{tabularx}
+    \caption{So sánh hai chính sách xử lý khi xảy ra Write Hit.}
+    \label{tab:write-hit}
+\end{table}
+
+\subsubsection{Chính sách xử lý khi Write Miss}
+
+Khi xảy ra Write Miss (địa chỉ cần ghi chưa nằm trong Cache), hệ thống phải quyết định có nạp Data block chứa địa chỉ đó từ bộ nhớ cấp dưới lên Cache hay không, tương ứng với hai phương án: Write-Allocate và No-Write-Allocate.
+
+\textbf{a) Write-Allocate}
+
+\textbf{Cơ chế hoạt động}
+\begin{enumerate}
+    \item Khi phát hiện Write Miss, bộ điều khiển chọn một Cache Line trong Cache (ưu tiên Line trống hoặc chọn nạn nhân theo chính sách thay thế; nếu nạn nhân có Dirty = 1 thì phải ghi trả trước).
+    \item Bộ điều khiển thực hiện đọc toàn bộ Data block chứa địa chỉ cần ghi từ bộ nhớ cấp dưới nạp vào Cache Line đã chọn và cập nhật Tag, Valid bit.
+    \item Sau khi Data block đã nằm trong Cache, thao tác ghi dữ liệu mới của CPU được thực hiện vào Cache Line đó theo chính sách Write Hit đã chọn.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \node[sig, minimum width=2.3cm] (WM) at (0.8, 0) {Xảy ra\\Write Miss};
+        \node[proc, minimum width=3.8cm] (REF) at (5.1, 0) {Chọn Way (ghi trả nếu Dirty),\\nạp Data block từ cấp dưới vào Cache};
+        \node[mem, minimum width=3.6cm] (UPD) at (11, 0) {Cập nhật dữ liệu cần ghi vào\\Cache Line theo chính sách Write Hit};
+
+        \draw[->, linkcol] (WM.east) -- (REF.west);
+        \draw[->, linkcol] (REF.east) -- (UPD.west);
+    \end{tikzpicture}
+    \caption{Luồng xử lý nạp Data block vào Cache trước khi cập nhật của chính sách Write-Allocate.}
+    \label{fig:write_allocate}
+\end{figure}
+
+\textbf{Ưu điểm}
+\begin{itemize}
+    \item Khai thác tính cục bộ về không gian và thời gian: việc nạp cả Data block vào Cache giúp các thao tác đọc hoặc ghi tiếp theo vào cùng Block đó đạt trạng thái Cache Hit.
+\end{itemize}
+
+\textbf{Nhược điểm}
+\begin{itemize}
+    \item Mỗi lần Write Miss đều phát sinh độ trễ đọc nạp toàn bộ Data block từ bộ nhớ cấp dưới.
+    \item Có thể gây lãng phí Cache và băng thông nếu dữ liệu chỉ được CPU ghi một lần duy nhất rồi không được truy cập lại.
+\end{itemize}
+
+\textbf{b) No-Write-Allocate}
+
+\textbf{Cơ chế hoạt động}
+\begin{enumerate}
+    \item Khi phát hiện Write Miss, bộ điều khiển không thực hiện nạp Data block từ bộ nhớ cấp dưới lên Cache.
+    \item Yêu cầu ghi cùng địa chỉ và dữ liệu mới được chuyển thẳng xuống ghi trực tiếp tại bộ nhớ cấp dưới, trong khi trạng thái các Cache Line trong Cache được giữ nguyên.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \node[sig, minimum width=2.3cm] (WM) at (0.8, 0) {Xảy ra\\Write Miss};
+        \node[proc, minimum width=3.8cm] (DIR) at (5.1, 0) {Chuyển yêu cầu ghi trực tiếp\\xuống bộ nhớ cấp dưới};
+        \node[note, minimum width=3.6cm] (KEEP) at (10.3, 0) {Không nạp Block vào Cache\\(giữ nguyên các Cache Line)};
+
+        \draw[->, linkcol] (WM.east) -- (DIR.west);
+        \draw[->, linkcol] (DIR.east) -- (KEEP.west);
+    \end{tikzpicture}
+    \caption{Luồng ghi trực tiếp xuống bộ nhớ cấp dưới không nạp Cache Line của chính sách No-Write-Allocate.}
+    \label{fig:no_write_allocate}
+\end{figure}
+
+\textbf{Ưu điểm}
+\begin{itemize}
+    \item Tránh được chi phí và thời gian chờ đọc nạp cả một Data block từ bộ nhớ cấp dưới khi chỉ cần sửa một phần tử dữ liệu.
+    \item Không làm mất chỗ của các dữ liệu hữu ích đang lưu trong Cache đối với những thao tác ghi đơn lẻ.
+\end{itemize}
+
+\textbf{Nhược điểm}
+\begin{itemize}
+    \item Nếu ngay sau thao tác ghi, CPU tiếp tục đọc hoặc ghi lại chính địa chỉ đó thì truy cập tiếp theo vẫn bị Cache Miss do Data block chưa được nạp vào Cache.
+\end{itemize}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{@{}P{3.2cm}YY@{}}
+        \toprule
+        \rowcolor{headerblue} \textbf{Tiêu chí} & \textbf{Write-Allocate} & \textbf{No-Write-Allocate} \\
+        \midrule
+        Nạp Block khi Write Miss & Có nạp Data block từ cấp dưới vào Cache & Không nạp Data block vào Cache \\
+        Nơi nhận dữ liệu ghi & Ghi vào Cache Line vừa nạp (và theo Write Hit) & Ghi trực tiếp xuống bộ nhớ cấp dưới \\
+        Công việc phát sinh & Chọn Way, xử lý nạn nhân và đọc nạp Block & Chỉ thực hiện giao dịch ghi xuống cấp dưới \\
+        Ưu thế chính & Chuẩn bị sẵn dữ liệu cho các truy cập kế tiếp & Đơn giản, tránh nạp Block khi chỉ ghi đơn lẻ \\
+        Hạn chế chính & Tốn băng thông nạp và chiếm vị trí trong Cache & Truy cập đọc/ghi liền sau đó vào cùng Block vẫn Miss \\
+        \bottomrule
+    \end{tabularx}
+    \caption{So sánh hai chính sách xử lý khi xảy ra Write Miss.}
+    \label{tab:write-miss}
+\end{table}
+
+\subsubsection{Các tổ hợp chính sách ghi}
+
+Về mặt nguyên tắc, hai chính sách xử lý Write Hit có thể kết hợp với hai chính sách xử lý Write Miss để tạo thành các tổ hợp khác nhau. Trong thực tế thiết kế, hai tổ hợp phổ biến nhất là \textbf{Write-Through kết hợp với No-Write-Allocate} (ưu tiên cấu trúc điều khiển đơn giản, mọi thao tác ghi đều đi thẳng xuống bộ nhớ cấp dưới) và \textbf{Write-Back kết hợp với Write-Allocate} (ưu tiên giữ Data block trong Cache để tận dụng các lượt ghi lặp lại tại chỗ).
+
+\subsubsection{Vấn đề đồng bộ dữ liệu đa Cache (Cache Coherency)}
+
+Trong các hệ thống đa nhân hoặc có nhiều bộ nhớ Cache độc lập cùng chia sẻ một bộ nhớ chính, cùng một Data block có thể được sao chép và lưu trữ đồng thời tại nhiều Cache khác nhau. Khi một nhân CPU thực hiện ghi dữ liệu vào Cache cục bộ của mình, bản sao đang nằm ở các Cache khác sẽ trở thành dữ liệu cũ không còn hợp lệ. Ngay cả khi sử dụng chính sách Write-Through để cập nhật ngay dữ liệu mới xuống bộ nhớ chính, bản sao trong các Cache khác vẫn không tự động được đồng bộ nếu không có cơ chế thông báo giữa các Cache.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \node[proc, minimum width=3.8cm] (CA) at (1.2, 1.3) {\textbf{CPU A / Cache A}\\Thực hiện ghi cập nhật:\\Địa chỉ $A \leftarrow \text{Data}_{\text{mới}}$};
+        \node[note, minimum width=3.8cm] (CB) at (10.2, 1.3) {\textbf{CPU B / Cache B}\\Vẫn lưu bản sao cũ:\\Địa chỉ $A = \text{Data}_{\text{cũ}}$};
+        \node[mem, minimum width=4.4cm] (RAM) at (6.0, -0.7) {\textbf{Bộ nhớ chính (RAM)}\\Nhận cập nhật: Địa chỉ $A \leftarrow \text{Data}_{\text{mới}}$};
+
+        \draw[->, linkcol] (CA.south) |- node[pos=0.75, below, align=center, inner sep=2pt, xshift=-0.6cm] {Write-Through\\cập nhật RAM} (RAM.west);
+        \draw[->, linkcol, densely dashed] (CA.east) --
+            node[above, inner sep=2pt, text=black] {Cần giao thức Coherency để}
+            node[below, inner sep=2pt, text=black] {cập nhật hoặc vô hiệu hóa}
+            (CB.west);
+        \draw[<-, proccol, densely dashed] (CB.south) |- node[pos=0.75, below, align=center, inner sep=2pt, xshift=0.6cm] {Nguy cơ CPU B\\đọc phải $\text{Data}_{\text{cũ}}$} (RAM.east);
+    \end{tikzpicture}
+    \caption{Cơ chế phát sinh bản sao dữ liệu cũ khi nhiều Cache cùng chia sẻ một bộ nhớ chính.}
+    \label{fig:coherency}
+\end{figure}
+
+Để đảm bảo tính nhất quán dữ liệu, hệ thống đa nhân cần trang bị các giao thức đồng bộ phần cứng (như giao thức Snooping trên bus chia sẻ hoặc giao thức dựa trên thư mục Directory-based) nhằm tự động cập nhật hoặc vô hiệu hóa các bản sao cũ tại những Cache khác mỗi khi có thao tác ghi. Đối với hệ thống đơn nhân chỉ sử dụng một bộ nhớ D-Cache duy nhất kết nối trực tiếp với RAM, hiện tượng bất đồng bộ giữa nhiều Cache không xảy ra; tính đúng đắn của dữ liệu được đảm bảo hoàn toàn thông qua chính sách xử lý Write Hit và Write Miss đã lựa chọn.
+
+\bigskip
+
+\begingroup
+\small
+\begin{thebibliography}{9}
+\bibitem{stallings}
+William Stallings, \textit{Computer Organization and Architecture: Designing for Performance}, ấn bản 10, Pearson, 2016, Chương 4, mục 4.3. \href{https://www.informit.com/store/computer-organization-and-architecture-9780134101613}{Trang nhà xuất bản}.
+
+\bibitem{raspberry}
+Eben Upton, Jeff Duntemann, Ralph Roberts, Tim Mamtora và Ben Everard, \textit{Learning Computer Architecture with Raspberry Pi}, Wiley, 2016, Chương 3, tr. 72--81. \href{https://www.wiley.com/en-us/learning-computer-architecture-with-raspberry-pi-p-9781119183938}{Trang nhà xuất bản}.
+
+\bibitem{wang}
+Wei Wang, \textit{Cache Designs}, bài giảng Computer Architecture. \href{https://wwang.github.io/teaching/slides/Comp_Arch/Cache_Designs.pdf}{Tài liệu PDF}.
+
+\bibitem{smith82}
+Alan Jay Smith, ``Cache Memories'', \textit{ACM Computing Surveys}, tập 14, số 3, tr. 473--530, tháng 9/1982, DOI: \href{https://doi.org/10.1145/356887.356892}{10.1145/356887.356892}. \href{https://courses.grainger.illinois.edu/ece511/fa2005/papers/Smith.1982.CSUR.pdf}{Bản PDF tại University of Illinois}.
+
+\bibitem{cmu}
+Carnegie Mellon University, \textit{Introduction to Computer Systems: Cache Memories}, bài giảng Cache Memories, slide 20--21. \href{https://www.cs.cmu.edu/~213/lectures/10-cache-memories.pdf}{Tài liệu PDF}.
+\end{thebibliography}
+\endgroup
+
+\end{document}

@@ -1,0 +1,425 @@
+% !TeX program = pdflatex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{vietnam}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage[table]{xcolor}
+\usepackage{array,tabularx}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.geometric,calc}
+
+\definecolor{headerblue}{RGB}{220, 235, 252}
+\definecolor{sigcol}{HTML}{124E78}
+\definecolor{memcol}{HTML}{4A2574}
+\definecolor{proccol}{HTML}{9B1B30}
+\definecolor{deccol}{HTML}{1B5E3A}
+\definecolor{notecol}{HTML}{8C5319}
+\definecolor{linkcol}{HTML}{164E63}
+
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\figurename}{Hình}
+\setlength{\aboverulesep}{0pt}
+\setlength{\belowrulesep}{0pt}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist[itemize]{leftmargin=1.5em,itemsep=2pt,topsep=2pt,parsep=0pt}
+\setlist[enumerate,1]{leftmargin=1.8em,itemsep=2pt,topsep=2pt,parsep=0pt}
+\setlist[enumerate,2]{leftmargin=*,itemsep=2pt,topsep=2pt,parsep=0pt}
+
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{3}
+
+\begin{document}
+
+\setcounter{section}{5}
+
+\section{Mô phỏng và kiểm thử}
+\label{sec:sim-verif}
+
+\subsection{Môi trường và cách thức mô phỏng hệ thống}
+\label{subsec:sim-env}
+
+\begin{table}[H]
+    \centering
+    \begin{tabularx}{\linewidth}{l L}
+        \toprule
+        \rowcolor{headerblue} \textbf{Thành phần} & \textbf{Cấu hình sử dụng} \\
+        \midrule
+        Mã nguồn và testbench & Verilog-2001: 18 tệp RTL trong \texttt{system/} và 12 tệp testbench trong \texttt{tb/} \\
+        Biên dịch và mô phỏng & Icarus Verilog 12.0 (\texttt{iverilog -g2001 -Wall}) và \texttt{vvp} \\
+        Tự động hóa kiểm thử & Script PowerShell \texttt{tb/run\_tests.ps1} \\
+        Quan sát waveform & Tệp VCD (\textit{Value Change Dump} - tệp ghi biến thiên tín hiệu theo thời gian) mở bằng VaporView \\
+        Clock và độ trễ RAM & Chu kỳ \texttt{clk} 10~ns (100~MHz); \texttt{RAM\_LATENCY = 10} (chuẩn) và \texttt{3} (kiểm tra nhanh) \\
+        Tiêu chí đạt & Biên dịch không lỗi (\texttt{OK}), kết thúc \texttt{EXIT 0} và 0 lỗi assertion trong log \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Cấu hình môi trường mô phỏng và kiểm thử.}
+    \label{tab:sim-env}
+\end{table}
+
+\subsubsection{Cách thức mô phỏng hệ thống}
+
+Hệ thống được kiểm thử từ dưới lên: trước hết chạy riêng từng khối nhỏ, tiếp theo ghép D-Cache với RAM, rồi mới nối đầy đủ CPU, D-Cache và RAM trong \texttt{system.v} (Hình~\ref{fig:sim-arch}). Khi chạy bản tích hợp này, CPU 16~bit thực thi các lệnh \texttt{LWD}, \texttt{SWD}, \texttt{BEQ} và \texttt{HLT} trên bốn thanh ghi đa dụng (\texttt{r0} - \texttt{r3}).
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        >=Stealth,
+        font=\scriptsize,
+        box/.style={draw=sigcol, thick, rounded corners=2pt, align=center, minimum height=1.35cm, fill=headerblue!35},
+        tbbox/.style={draw=notecol, thick, dashed, rounded corners=3pt, align=center, fill=orange!6},
+        lbl/.style={font=\tiny, align=center, inner sep=1.5pt}
+    ]
+        \draw[draw=gray!70, dashed, rounded corners=4pt, thick] (-0.1, -2.05) rectangle (15.7, 4.35);
+        \node[anchor=north west, font=\scriptsize\bfseries, text=gray!80!black] at (0.15, 4.22)
+            {Môi trường Testbench bao ngoài (\texttt{tb\_system.v}, \texttt{tb\_functional.v}, \texttt{tb\_benchmark.v})};
+
+        \node[tbbox, minimum width=3.1cm, minimum height=0.80cm] (clk) at (4.95, 3.20)
+            {\textbf{Tạo Clock \& Reset}\\Chu kỳ 10~ns, \texttt{rst\_n}};
+        \node[tbbox, minimum width=7.5cm, minimum height=0.80cm] (chk) at (11.40, 3.20)
+            {\textbf{Tự kiểm tra \& Ghi Waveform}\\Đối chiếu golden, shadow counter, xuất tệp \texttt{.vcd}};
+
+        \draw[draw=sigcol!75, solid, rounded corners=3pt, fill=white] (3.55, -0.95) rectangle (15.45, 1.90);
+        \node[anchor=north west, font=\scriptsize\bfseries, text=sigcol] at (3.72, 1.82)
+            {Hệ thống kiểm thử \texttt{system.v} (hoặc nối trực tiếp \texttt{dcache} - \texttt{ram\_model})};
+
+        \node[tbbox, minimum width=2.05cm, minimum height=1.35cm] (rom) at (1.22, 0.25)
+            {\textbf{Instruction}\\[-1pt]\textbf{ROM}\\256 lệnh\\Harvard};
+        \node[box, minimum width=2.10cm] (cpu) at (4.95, 0.25)
+            {\textbf{\texttt{cpu}}\\CPU 16~bit\\chạy \texttt{LWD}/\texttt{SWD}};
+        \node[box, minimum width=2.40cm, fill=headerblue!65] (cache) at (9.65, 0.25)
+            {\textbf{\texttt{dcache}}\\4-Way, 256~B\\Write-Through};
+        \node[box, minimum width=2.10cm] (ram) at (14.15, 0.25)
+            {\textbf{\texttt{ram\_model}}\\RAM 64~KB\\\texttt{RAM\_LATENCY}};
+
+        \draw[->, thick, notecol] ([yshift=9pt]cpu.west) -- node[above, lbl] {\texttt{inst\_addr}} ([yshift=9pt]rom.east);
+        \draw[->, thick, notecol] ([yshift=-9pt]rom.east) -- node[below, lbl] {\texttt{inst\_data}} ([yshift=-9pt]cpu.west);
+
+        \draw[->, thick, sigcol] ([yshift=10pt]cpu.east) -- node[above, lbl] {Địa chỉ, Read/Write\\Dữ liệu ghi} ([yshift=10pt]cache.west);
+        \draw[->, thick, deccol] ([yshift=-10pt]cache.west) -- node[below, lbl] {\texttt{data\_out},\\[-1pt]\texttt{ready}} ([yshift=-10pt]cpu.east);
+
+        \draw[->, thick, proccol] ([yshift=10pt]cache.east) -- node[above, lbl] {Read/Write RAM\\Địa chỉ, Dữ liệu} ([yshift=10pt]ram.west);
+        \draw[->, thick, memcol] ([yshift=-10pt]ram.west) -- node[below, lbl] {Line 128~bit,\\[-1pt]\texttt{ram\_ready}} ([yshift=-10pt]cache.east);
+
+        \draw[->, thick, gray!75] (clk.south) -- (4.95, 1.90);
+        \draw[->, thick, deccol] (9.65, 1.90) -- node[left, lbl, align=right, text=deccol, xshift=-2pt] {4 bộ đếm\\[-1pt]read/write/hit/miss} (9.65, 2.80);
+        \draw[->, thick, proccol] (14.15, 1.90) -- node[left, lbl, align=right, text=proccol, xshift=-2pt] {\texttt{is\_halted},\\[-1pt]thanh ghi, RAM} (14.15, 2.80);
+
+        \node[draw=gray!60, fill=gray!8, rounded corners=2pt, text width=14.9cm, align=center, minimum height=0.58cm, font=\scriptsize] at (7.80, -1.50)
+            {Chạy tự động qua \texttt{run\_tests.ps1}: biên dịch (\texttt{iverilog}) $\rightarrow$ mô phỏng (\texttt{vvp}) $\rightarrow$ kiểm tra log $\rightarrow$ xem waveform VCD};
+    \end{tikzpicture}
+    \caption{Kiến trúc môi trường mô phỏng hệ thống và quy trình kiểm thử tự động.}
+    \label{fig:sim-arch}
+\end{figure}
+
+Cụ thể, mỗi lượt mô phỏng chạy theo bốn bước:
+\begin{enumerate}
+    \item \textbf{Tạo clock, reset và cấp tín hiệu đầu vào:} Testbench phát xung \texttt{clk} chu kỳ 10~ns và giữ \texttt{rst\_n = 0} ít nhất 30~ns để đưa toàn bộ Valid bit, FSM và các bộ đếm về 0. Tùy mức kiểm thử, tín hiệu được cấp theo hai cách:
+    \begin{itemize}
+        \item \textit{Unit test và kiểm thử D-Cache - RAM:} Testbench gửi thẳng từng yêu cầu đọc hoặc ghi; nếu \texttt{ready = 1} thì lấy dữ liệu ngay (Read Hit), còn không thì giữ nguyên tín hiệu và đếm chu kỳ chờ cho tới khi \texttt{ready = 1} (kèm giới hạn thời gian để tránh treo mô phỏng).
+        \item \textit{System test:} Testbench nạp sẵn chương trình máy 16~bit vào Instruction ROM; CPU tự nạp lệnh và phát \texttt{LWD}, \texttt{SWD} đi qua D-Cache.
+    \end{itemize}
+    \item \textbf{Mô phỏng bộ nhớ chính có độ trễ:} Độ trễ của \texttt{ram\_model} chỉnh được qua tham số \texttt{RAM\_LATENCY} (mặc định 10 chu kỳ). RAM trả đủ 128~bit khi đọc và chỉ sửa đúng word cần ghi khi ghi.
+    \item \textbf{Tự kiểm tra kết quả và xuất waveform:} Mỗi testbench đều gắn lệnh assertion để so dữ liệu trả về, số chu kỳ chờ, thanh ghi \texttt{r0} - \texttt{r3}, nội dung RAM và 4 bộ đếm với giá trị chuẩn; đồng thời xuất tệp \texttt{.vcd} mở trên VaporView.
+    \item \textbf{Chạy tự động toàn bộ 12 bộ kiểm thử:} Script \texttt{tb/run\_tests.ps1} biên dịch và chạy lần lượt cả 12 suite, lưu nhật ký rồi in bảng trạng thái chung (Hình~\ref{fig:run-tests}).
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.76\linewidth]{report_assets/log_run_tests.png}
+    \caption{Kết quả chạy kiểm thử tự động 12/12 suite trong \texttt{run\_tests.ps1}.}
+    \label{fig:run-tests}
+\end{figure}
+
+\subsection{Thiết kế các kịch bản kiểm thử}
+\label{subsec:test-scenarios}
+
+Dựa vào quy ước Bus: không bật cùng lúc \texttt{read\_enable} và \texttt{write\_enable}, địa chỉ luôn chẵn (\texttt{address[0] = 0}) do truy cập theo word 16~bit, và không xét Cache coherency vì thiết kế chỉ có một nhân. Toàn bộ 12 testbench chia thành bốn nhóm:
+\begin{itemize}
+    \item \textbf{Kiểm thử đơn vị (6 tệp):} Chạy riêng từng module trong D-Cache và \texttt{ram\_model} để bắt lỗi sớm (Bảng~\ref{tab:unit-tests}).
+    \item \textbf{Kiểm thử chức năng D-Cache - RAM (2 tệp):} Kiểm tra đủ các tình huống Hit/Miss, nạp và thay thế Cache Line, chính sách ghi và bộ đếm.
+    \item \textbf{Kiểm thử tích hợp toàn hệ thống CPU - D-Cache - RAM (2 tệp):} Nạp chương trình máy 16~bit chạy thật trên \texttt{system.v}.
+    \item \textbf{Mô phỏng đánh giá hiệu năng (2 tệp):} Đo Hit Rate, Miss Rate và AMAT theo từng kích thước tập dữ liệu và mẫu truy cập.
+\end{itemize}
+
+\subsubsection{Kịch bản kiểm thử đơn vị}
+
+\begin{table}[H]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabularx}{\linewidth}{c >{\raggedright\arraybackslash}p{5.10cm} L c}
+        \toprule
+        \rowcolor{headerblue} \textbf{STT} & \textbf{Bộ kiểm thử \& đối tượng} & \textbf{Kịch bản kiểm chứng trọng tâm} & \textbf{Kết quả} \\
+        \midrule
+        1 & \texttt{tb\_cache\_datapath.v}\newline (6 module con) & Reset Valid bit, nạp Set~1 Way~2 không ảnh hưởng Set~0, đọc đủ 8 word, Write Hit sửa 1 word, Write Miss giữ nguyên D-Cache, đường bypass \texttt{sel\_refill}, Xorshift32 (100 lượt và giữ nguyên trạng thái khi không kích \texttt{step\_prng}), gating \texttt{hit\_pulse}/\texttt{miss\_pulse} ở \texttt{STATE\_IDLE}. & 232/232 \\
+        2 & \texttt{tb\_cache\_ctrl.v}\newline (FSM 3 trạng thái) & Reset giữ \texttt{STATE\_IDLE}, Read Hit trả \texttt{ready = 1} trong 1 chu kỳ, chọn Way invalid nhỏ nhất rồi mới lấy \texttt{victim}, kích \texttt{step\_prng} đúng 1 lần khi Conflict Miss, Write Hit/Miss qua \texttt{STATE\_WT\_WRITE}. & 80/80 \\
+        3 & \texttt{tb\_stats\_counter.v}\newline (4 bộ đếm 11~bit) & Reset về 0, mỗi yêu cầu chỉ cộng đúng 1 lần lúc bắt đầu (không đếm lặp 10 chu kỳ stall), kiểm tra chế độ bão hòa ở 2047 (\texttt{11'h7FF}) và chế độ quay vòng. & 10/10 \\
+        4 & \texttt{tb\_ram\_model.v}\newline (\texttt{ram\_model} cơ bản) & Reset giữa giao dịch, đọc block 128~bit, ghi từng word 0..7 bảo toàn 7 word còn lại, ưu tiên đọc khi \texttt{ram\_read} và \texttt{ram\_write} cùng bật. & 25/25 \\
+        5 & \texttt{tb\_ram\_model\_adversarial.v}\newline (\texttt{ram\_model} ép biên reset) & Kéo reset bất đồng bộ cắt ngang giao dịch tại từng chu kỳ $T = 1..10$, chèn xung reset ngắn 2~ns, kiểm tra địa chỉ biên cuối 64~KB và chạy ở \texttt{RAM\_LATENCY = 1}. & 45/45 \\
+        6 & \texttt{tb\_ram\_model\_latency\_adv.v}\newline (\texttt{ram\_model} ép độ trễ \& tải) & Ép \texttt{RAM\_LATENCY = 1, 2, 50}, đảo bus đọc/ghi liên tục và chạy 1500 giao dịch ngẫu nhiên kèm 200 lần đối chiếu dữ liệu chuẩn. & 10/10 \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Danh mục các bộ kiểm thử đơn vị cho D-Cache và \texttt{ram\_model}.}
+    \label{tab:unit-tests}
+\end{table}
+
+\subsubsection{Kịch bản kiểm thử chức năng D-Cache - RAM}
+
+Để kiểm thử chức năng D-Cache, \texttt{dcache} được nối thẳng với \texttt{ram\_model} qua \texttt{tb\_functional.v} (52 phép kiểm tra, \texttt{RAM\_LATENCY = 10}) và \texttt{tb\_cache\_new.v} (148 phép kiểm tra, \texttt{RAM\_LATENCY = 3}) để chạy 9 kịch bản trong Bảng~\ref{tab:func-tests} (kết quả chạy thực tế ở Hình~\ref{fig:func-logs}).
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\linewidth}{c >{\raggedright\arraybackslash}p{2.35cm} L L}
+        \toprule
+        \rowcolor{headerblue} \textbf{STT} & \textbf{Kịch bản} & \textbf{Điều kiện đầu và thao tác kiểm thử} & \textbf{Kết quả mong đợi và tiêu chí đạt} \\
+        \midrule
+        1 & Reset hệ thống & Giữ \texttt{rst\_n = 0} trong 30~ns rồi nhả reset. & \texttt{ready = 0} khi reset; cả 4 bộ đếm read, write, hit, miss về~0. \\
+        2 & Cold Miss & Cache rỗng; đọc \texttt{0x0126} (Set~2, Tag~4, word~3). & Bật \texttt{ram\_read = 1}, chờ 11 chu kỳ nạp Cache Line và trả \texttt{0x4444}. \\
+        3 & Read Hit 8 word & Block \texttt{0x012} (dải \texttt{0x0120} - \texttt{0x012E}) đã nằm trong D-Cache; đọc đủ 8 word. & 8/8 Read Hit với 0 chu kỳ chờ, trả đúng \texttt{0x1111} đến \texttt{0x8888}. \\
+        4 & Write Hit (Write-Through) & Ghi \texttt{0xCAFE} vào \texttt{0x0126}; đọc lại \texttt{0x0126}, \texttt{0x0124} và \texttt{0x0128}. & RAM và D-Cache cập nhật \texttt{0xCAFE}; word~2 (\texttt{0x3333}) và word~4 (\texttt{0x5555}) giữ nguyên. \\
+        5 & Write Miss (No-Write-Allocate) & Ghi \texttt{0xDEAD} vào \texttt{0x0342} (chưa có trong D-Cache) rồi đọc lại. & RAM nhận \texttt{0xDEAD}; không nạp Cache Line nên lần đọc sau vẫn Read Miss (11 chu kỳ chờ). \\
+        6 & Conflict Miss & Nạp đầy 4 Way Set~1 rồi đọc block thứ 5 (\texttt{0x0C90}). & Thay đúng Way~1 (\texttt{0x0510}) do Xorshift32 chọn; \texttt{0x0C90} và \texttt{0x0290} Hit, \texttt{0x0510} Miss. \\
+        7 & Bộ đếm thống kê & Reset rồi chạy chuỗi: Read Miss $\rightarrow$ Read Hit $\rightarrow$ Write Hit $\rightarrow$ Write Miss $\rightarrow$ Read Hit. & Đúng 3 read, 2 write, 3 hit, 2 miss; không đếm lặp trong các chu kỳ stall. \\
+        8 & Đọc sau ghi \& chuỗi Set~3 & Ghi \texttt{0xBEEF} rồi đọc ngay; nạp 5 Cache Line liên tiếp vào Set~3. & Đọc ngay sau Write Hit đạt 0 chu kỳ chờ; 5 line Set~3 trả đúng \texttt{0xF000}~-~\texttt{0xF004}. \\
+        9 & Quét đủ 4 Set & Nạp đủ 4 Set (\texttt{tb\_cache\_new}), đọc 32 word, thử Write Hit/Miss và thay thế trên Set~0. & 4 Cold Miss + 32 Read Hit; Set~1 không bị ảnh hưởng khi Set~0 thay thế; tổng 43 read, 2 write, 36 hit, 9 miss. \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Danh mục các kịch bản kiểm thử chức năng D-Cache - RAM.}
+    \label{tab:func-tests}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \raisebox{-0.5\height}{\includegraphics[width=0.55\linewidth]{report_assets/clean/log_tb_functional.png}}\hfill
+    \raisebox{-0.5\height}{\includegraphics[width=0.42\linewidth]{report_assets/clean/test_result_cache_crop.png}}
+    \caption{Kết quả kiểm thử \texttt{tb\_functional.v} đạt 52/52 (trái) và \texttt{tb\_cache\_new.v} đạt 148/148 (phải).}
+    \label{fig:func-logs}
+\end{figure}
+
+\FloatBarrier
+\subsubsection{Kịch bản kiểm thử tích hợp toàn hệ thống CPU - D-Cache - RAM}
+
+Hai kịch bản kiểm thử toàn hệ thống chạy trực tiếp chương trình máy trên \texttt{system.v} (kết quả chạy thực tế ở Hình~\ref{fig:sys-logs}):
+\begin{enumerate}[label=\alph*)]
+    \item \textbf{\texttt{tb\_system.v} (47 lệnh, \texttt{RAM\_LATENCY = 10}, 18 phép kiểm tra):}
+    \begin{enumerate}[label=\roman*)]
+        \item Chạy 4 lệnh \texttt{SWD} Write Miss vào 4 Set khác nhau (\texttt{0x0108}, \texttt{0x0138}, \texttt{0x0168}, \texttt{0x0198}).
+        \item Đọc trượt để nạp block \texttt{0x010} (\texttt{0x0100} - \texttt{0x010E}), đọc lại (Read Hit) rồi ghi đè (Write Hit) trên Cache Line đó.
+        \item Đọc 5 địa chỉ cùng Set~1 (\texttt{0x0010}, \texttt{0x0050}, \texttt{0x0090}, \texttt{0x00D0}, \texttt{0x0118}) để kích hoạt Conflict Miss bước Xorshift32; chạy vòng lặp \texttt{BEQ} đọc lặp 8 lần tại \texttt{0x0204}; cấp phát Way trống ở Set~0, ghi trúng tại \texttt{0x0242} rồi dừng \texttt{HLT}.
+        \item Sau khi dừng ở chu kỳ 436, chờ thêm 10 chu kỳ rỗi xác nhận bộ đếm đứng yên, kiểm tra thanh ghi (\texttt{r0=0x0000}, \texttt{r1=0x0240}, \texttt{r2=0x0001}, \texttt{r3=0x0008}), RAM và bộ đếm (17 read, 6 write, 11 hit, 12 miss).
+    \end{enumerate}
+    \item \textbf{\texttt{tb\_system\_new.v} (12 lệnh, \texttt{RAM\_LATENCY = 3}, 25 phép kiểm tra):} Thử địa chỉ cao \texttt{0xFF7E} và ghi vắt qua ranh giới sang \texttt{0xFF80} theo chuỗi Write Miss $\rightarrow$ Read Miss $\rightarrow$ Read Hit $\rightarrow$ Write Hit $\rightarrow$ Read Hit $\rightarrow$ Write Miss $\rightarrow$ Read Hit $\rightarrow$ \texttt{HLT}; chờ 8 chu kỳ sau \texttt{HLT}, kiểm tra RAM bằng \texttt{0xAB34}, kéo \texttt{rst\_n = 0} rồi chạy lại lượt hai (mỗi lượt đúng 4 read, 3 write, 4 hit, 3 miss).
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \raisebox{-0.5\height}{\includegraphics[width=0.46\linewidth]{report_assets/clean/log_tb_system.png}}\hfill
+    \raisebox{-0.5\height}{\includegraphics[width=0.51\linewidth]{report_assets/clean/log_tb_system_new.png}}
+    \caption{Kết quả kiểm thử \texttt{tb\_system.v} đạt 18/18 sau 436 chu kỳ (trái) và \texttt{tb\_system\_new.v} đạt 25/25 qua 2 lượt chạy kèm reset (phải).}
+    \label{fig:sys-logs}
+\end{figure}
+
+\FloatBarrier
+\subsubsection{Kịch bản mô phỏng đo hiệu năng}
+
+Trước mỗi bài đo (\texttt{RAM\_LATENCY = 10}), D-Cache được reset sạch rồi chạy liên tiếp 1000 lượt đọc:
+\begin{enumerate}[label=\alph*)]
+    \item \textbf{\texttt{tb\_benchmark.v} (3 miền truy cập chuẩn):} Miền 256~B (128 word, \texttt{0x0000} - \texttt{0x00FE}, vừa khít 16 Cache Line), miền 1~KB (512 word, \texttt{0x0000} - \texttt{0x03FE}, gấp 4 lần dung lượng D-Cache) và ngẫu nhiên đều trên 64~KB RAM.
+    \item \textbf{\texttt{tb\_benchmark\_adv.v} (5 kịch bản đo chu kỳ thực tế và tải khắc nghiệt):} Chạy lại 3 miền bằng chuỗi Xorshift32 (vừa kiểm tra dữ liệu và shadow counter sau từng truy cập, vừa đếm chu kỳ thực tế so với AMAT), kèm Conflict Thrashing (200 vòng trên 5 line Set~2) và Pure Hit Burst (1000 lần vào \texttt{0x0240}).
+\end{enumerate}
+
+\subsection{Kết quả mô phỏng và đối chiếu}
+\label{subsec:sim-results}
+
+\subsubsection{Đối chiếu tính tay độc lập}
+
+\begin{itemize}
+    \item \textbf{Chuỗi 1 (\texttt{tb\_functional.v}):} Block RAM \texttt{0x012} (\texttt{0x0120} - \texttt{0x012E}) chứa sẵn 8 word từ \texttt{0x1111} đến \texttt{0x8888}. Lần đầu đọc \texttt{0x0126} lúc D-Cache đang rỗng nên bị Read Miss, mất 11 chu kỳ chờ và trả về \texttt{0x4444}. Tám lần đọc kế tiếp nằm gọn trong cùng Cache Line vừa nạp nên đều là Read Hit với 0 chu kỳ chờ - tính tay ra đúng 1 Miss và 8 Hit.
+    \item \textbf{Chuỗi 2 (\texttt{tb\_system\_new.v}):} Chương trình có 7 lệnh truy cập bộ nhớ lần lượt là \texttt{SWD 0xFF7E} (Write Miss), \texttt{LWD 0xFF7E} (Read Miss), \texttt{LWD 0xFF7E} (Read Hit), \texttt{SWD 0xFF7E} (Write Hit), \texttt{LWD 0xFF7E} (Read Hit), \texttt{SWD 0xFF80} (Write Miss sang block \texttt{0xFF8}) và \texttt{LWD 0xFF7E} (Read Hit). Đếm tay ra 4 read, 3 write, 4 hit và 3 miss - khớp hoàn toàn với bộ đếm phần cứng.
+\end{itemize}
+
+\subsubsection{Phân tích waveform}
+
+Nhìn vào waveform của \texttt{tb\_functional.vcd} từ 45 đến 205~ns (Hình~\ref{fig:vcd-tikz}), có thể thấy rõ cách các tín hiệu bắt tay nhau. Tại 56~ns, CPU đưa yêu cầu đọc \texttt{0x0126} (\texttt{read\_enable = 1}). Vì D-Cache đang rỗng nên xảy ra Read Miss; \texttt{cache\_ctrl} chuyển sang \texttt{STATE\_MISS\_WAIT} và kéo \texttt{ram\_read = 1} ở 65~ns. Đúng 10 chu kỳ sau, RAM trả dữ liệu kèm \texttt{ram\_ready = 1} lúc 165~ns, kéo theo \texttt{ready} và \texttt{refill\_we} lên 1 để vừa trả dữ liệu cho CPU vừa chốt Cache Line mới tại cạnh lên 175~ns (chờ thêm 11 chu kỳ, tức tổng 12 chu kỳ phục vụ). Tới lượt đọc tiếp theo ở 186~ns, dữ liệu đã nằm sẵn trong D-Cache nên \texttt{ready} lên 1 ngay mà không phải gọi RAM nữa - đúng Read Hit 1 chu kỳ.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[x=0.072cm, y=0.62cm, font=\scriptsize, thick]
+        \foreach \t in {56, 65, 165, 175, 186, 196} {
+            \draw[dashed, gray!55, line width=0.45pt] (\t, 0.3) -- (\t, 6.4);
+            \node[below, font=\scriptsize] at (\t, 0.25) {\t};
+        }
+        \node[below, font=\scriptsize] at (204, 0.25) {ns};
+
+        \node[left] at (43, 5.75) {\texttt{clk}};
+        \node[left] at (43, 4.75) {\texttt{read\_enable}};
+        \node[left] at (43, 3.75) {\texttt{ram\_read}};
+        \node[left] at (43, 2.75) {\texttt{ram\_ready}};
+        \node[left] at (43, 1.75) {\texttt{ready}};
+        \node[left] at (43, 0.75) {\texttt{refill\_we}};
+
+        \draw[sigcol] (45,6.0)
+            \foreach \t in {45,55,65,75,85,95,105,115,125,135,145,155,165,175,185,195} {
+                -- (\t,6.0) -- (\t+5,6.0) -- (\t+5,5.5) -- (\t+10,5.5)
+            };
+
+        \draw[sigcol] (45,4.5) -- (56,4.5) -- (56,5.0) -- (176,5.0) -- (176,4.5) -- (186,4.5) -- (186,5.0) -- (196,5.0) -- (196,4.5) -- (205,4.5);
+        \draw[proccol] (45,3.5) -- (65,3.5) -- (65,4.0) -- (175,4.0) -- (175,3.5) -- (205,3.5);
+        \draw[memcol] (45,2.5) -- (165,2.5) -- (165,3.0) -- (175,3.0) -- (175,2.5) -- (205,2.5);
+        \draw[deccol] (45,1.5) -- (165,1.5) -- (165,2.0) -- (175,2.0) -- (175,1.5) -- (186,1.5) -- (186,2.0) -- (196,2.0) -- (196,1.5) -- (205,1.5);
+        \draw[notecol] (45,0.5) -- (165,0.5) -- (165,1.0) -- (175,1.0) -- (175,0.5) -- (205,0.5);
+
+        \draw[<->, gray!80, line width=0.5pt] (56, 6.45) -- node[above, font=\scriptsize, text=black] {Read Miss (11 chu kỳ stall)} (175, 6.45);
+        \draw[<->, gray!80, line width=0.5pt] (186, 6.45) -- node[above, font=\scriptsize, text=black] {Read Hit} (196, 6.45);
+    \end{tikzpicture}
+    \caption{Waveform chi tiết từ \texttt{tb\_functional.vcd}: chu kỳ Read Miss đầu tiên và Read Hit kế tiếp.}
+    \label{fig:vcd-tikz}
+\end{figure}
+
+Trên waveform \texttt{tb\_functional.vcd} (Hình~\ref{fig:wf-func}), các bộ đếm \texttt{cnt\_hit}, \texttt{cnt\_miss}, \texttt{cnt\_write} và tín hiệu \texttt{data\_out} thay đổi khớp từng kịch bản chức năng. Trên waveform \texttt{tb\_system\_new.vcd} (Hình~\ref{fig:wf-sys}), cả bốn bộ đếm (\texttt{cnt\_hit}, \texttt{cnt\_miss}, \texttt{cnt\_read}, \texttt{cnt\_write}) nhảy đúng theo từng giao dịch, đứng im lúc \texttt{is\_halted = 1} và tụt ngay về 0 khi kéo \texttt{rst\_n = 0}.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}
+        \node[anchor=south west, inner sep=0pt] (wf) at (0,0)
+            {\includegraphics[width=0.72\linewidth, height=2.9cm, trim=169bp 0 0 0, clip]{report_assets/waveform_functional_crop.png}};
+        \draw[gray!60, line width=0.5pt] (wf.south west) rectangle (wf.north east);
+        \foreach \yfrac/\sig in {
+            0.7150/{\texttt{tb\_functional.clk}},
+            0.5775/{\texttt{tb\_functional.cnt\_hit[10:0]}},
+            0.4375/{\texttt{tb\_functional.cnt\_miss[10:0]}},
+            0.2975/{\texttt{tb\_functional.cnt\_write[10:0]}},
+            0.1575/{\texttt{tb\_functional.data\_out[15:0]}}%
+        } {
+            \node[anchor=east, font=\fontsize{6.5}{7.5}\selectfont, inner xsep=4pt] at ($(wf.south west)!\yfrac!(wf.north west)$) {\sig};
+        }
+    \end{tikzpicture}
+    \caption{Waveform tổng thể \texttt{tb\_functional.vcd} trên VaporView.}
+    \label{fig:wf-func}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}
+        \node[anchor=south west, inner sep=0pt] (wf) at (0,0)
+            {\includegraphics[width=0.73\linewidth, height=4.6cm, trim=89bp 0 0 0, clip]{report_assets/waveform_system_crop.png}};
+        \draw[gray!60, line width=0.5pt] (wf.south west) rectangle (wf.north east);
+        \foreach \yfrac/\sig in {
+            0.8131/{\texttt{tb\_system\_new.clk}},
+            0.7213/{\texttt{tb\_system\_new.rst\_n}},
+            0.6311/{\texttt{tb\_system\_new.inst\_addr[15:0]}},
+            0.5393/{\texttt{tb\_system\_new.inst\_data[15:0]}},
+            0.4475/{\texttt{tb\_system\_new.cnt\_hit[10:0]}},
+            0.3557/{\texttt{tb\_system\_new.cnt\_miss[10:0]}},
+            0.2639/{\texttt{tb\_system\_new.cnt\_read[10:0]}},
+            0.1721/{\texttt{tb\_system\_new.cnt\_write[10:0]}},
+            0.0803/{\texttt{tb\_system\_new.is\_halted}}%
+        } {
+            \node[anchor=east, font=\fontsize{6}{7}\selectfont, inner xsep=4pt] at ($(wf.south west)!\yfrac!(wf.north west)$) {\sig};
+        }
+    \end{tikzpicture}
+    \caption{Waveform tổng thể \texttt{tb\_system\_new.vcd} trên VaporView (2 lượt thực thi kèm reset).}
+    \label{fig:wf-sys}
+\end{figure}
+
+\subsection{Đánh giá hiệu năng}
+\label{subsec:perf-eval}
+
+Mỗi lượt Read Hit mất $T_{\text{hit}} = 1$ chu kỳ; khi bị Read Miss phải tốn thêm $T_{\text{penalty}} = 11$ chu kỳ (1 chu kỳ bước vào \texttt{STATE\_MISS\_WAIT} cộng 10 chu kỳ độ trễ RAM). Trên 1000 lượt đọc cho mỗi kịch bản, các chỉ số được tính như sau (kết quả tổng hợp ở Bảng~\ref{tab:perf-results} và biểu đồ so sánh ở Hình~\ref{fig:perf-chart}):
+\begin{align*}
+    \text{Hit Rate} &= \frac{\text{Số lần Hit}}{\text{Tổng số truy cập}}, \qquad \text{Miss Rate} = \frac{\text{Số lần Miss}}{\text{Tổng số truy cập}}, \\
+    \text{AMAT} &= T_{\text{hit}} + \text{Miss Rate} \times T_{\text{penalty}} = 1 + 11 \times \text{Miss Rate}.
+\end{align*}
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabular}{@{}l l r r r r r@{}}
+        \toprule
+        \rowcolor{headerblue} \textbf{Bộ kiểm thử} & \textbf{Kịch bản / Phạm vi truy cập} & \textbf{Hit} & \textbf{Miss} & \textbf{Hit (\%)} & \textbf{Miss (\%)} & \textbf{AMAT (chu kỳ)} \\
+        \midrule
+        \texttt{tb\_benchmark} & Miền 256~B (\texttt{0x0000} - \texttt{0x00FE}) & 984 & 16 & 98,40 & 1,60 & 1,176 \\
+        \texttt{tb\_benchmark} & Miền 1~KB (\texttt{0x0000} - \texttt{0x03FE}) & 249 & 751 & 24,90 & 75,10 & 9,261 \\
+        \texttt{tb\_benchmark} & Ngẫu nhiên 64~KB RAM & 2 & 998 & 0,20 & 99,80 & 11,978 \\
+        \texttt{tb\_benchmark\_adv} & Miền 256~B (chuỗi Xorshift32) & 984 & 16 & 98,40 & 1,60 & 1,176 \\
+        \texttt{tb\_benchmark\_adv} & Miền 1~KB (chuỗi Xorshift32) & 231 & 769 & 23,10 & 76,90 & 9,459 \\
+        \texttt{tb\_benchmark\_adv} & Ngẫu nhiên 64~KB (Xorshift32) & 5 & 995 & 0,50 & 99,50 & 11,945 \\
+        \texttt{tb\_benchmark\_adv} & Conflict Thrashing (5 tag Set~2) & 606 & 394 & 60,60 & 39,40 & 5,334 \\
+        \texttt{tb\_benchmark\_adv} & Pure Hit Burst (1 line \texttt{0x0240}) & 999 & 1 & 99,90 & 0,10 & 1,011 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Kết quả đo hiệu năng từ \texttt{tb\_benchmark.v} và \texttt{tb\_benchmark\_adv.v}.}
+    \label{tab:perf-results}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[font=\scriptsize]
+        \node[font=\footnotesize\bfseries] at (4.1, 3.65) {Hit Rate (\%)};
+        \foreach \y/\lbl/\val/\txt/\col in {
+            3.0/{Pure Hit Burst}/99.90/{99,90\%}/deccol,
+            2.3/{Miền 256~B}/98.40/{98,40\%}/sigcol,
+            1.6/{5 tag Set~2}/60.60/{60,60\%}/sigcol,
+            0.9/{Miền 1~KB}/24.90/{24,90\%}/notecol,
+            0.2/{Ngẫu nhiên 64~KB}/0.20/{0,20\%}/proccol%
+        } {
+            \node[left] at (2.25, \y+0.18) {\lbl};
+            \fill[gray!15] (2.35, \y) rectangle (6.15, \y+0.36);
+            \pgfmathsetmacro{\bw}{max(0.05, 3.8*\val/100.0)}
+            \fill[\col!80] (2.35, \y) rectangle (2.35+\bw, \y+0.36);
+            \node[right] at (6.22, \y+0.18) {\txt};
+        }
+
+        \node[font=\footnotesize\bfseries] at (11.5, 3.65) {AMAT (chu kỳ)};
+        \foreach \y/\val/\txt/\col in {
+            3.0/1.011/{1,011}/deccol,
+            2.3/1.176/{1,176}/sigcol,
+            1.6/5.334/{5,334}/sigcol,
+            0.9/9.261/{9,261}/notecol,
+            0.2/11.978/{11,978}/proccol%
+        } {
+            \fill[gray!15] (9.2, \y) rectangle (13.0, \y+0.36);
+            \pgfmathsetmacro{\aw}{3.8*\val/12.0}
+            \fill[\col!80] (9.2, \y) rectangle (9.2+\aw, \y+0.36);
+            \node[right] at (13.08, \y+0.18) {\txt};
+        }
+    \end{tikzpicture}
+    \caption{So sánh Hit Rate và AMAT giữa 5 kịch bản tiêu biểu.}
+    \label{fig:perf-chart}
+\end{figure}
+
+\subsection{Phân tích và đánh giá}
+\label{subsec:discussion}
+
+\subsubsection{Phân tích hiệu năng và đánh đổi kiến trúc D-Cache}
+
+\begin{itemize}
+    \item \textbf{Tính cục bộ và giới hạn dung lượng:} Với miền 256~B vừa khít 16 Cache Line, D-Cache chỉ mất đúng 16 lần Cold Miss (Compulsory Miss) ban đầu để nạp đầy, 984 lượt sau đều Hit (98,40\%), kéo AMAT xuống 1,176 chu kỳ - nhanh hơn gần 10 lần so với đọc thẳng từ RAM. Khi tập dữ liệu tăng lên 1~KB (64 block tranh nhau 16 line), Capacity Miss và Conflict Miss làm Hit Rate tụt còn 24,90\% (23,10\% với Xorshift32), rất sát mức lý thuyết $256 / 1024 = 25\%$. Còn khi đọc ngẫu nhiên trên cả 64~KB hầu như không dùng lại dữ liệu cũ, Hit Rate chỉ còn 0,20\% - 0,50\% và AMAT tiến sát 12 chu kỳ.
+    \item \textbf{Điểm lợi của Random replacement (Xorshift32) khi Conflict Thrashing:} Ở bài test 5 block lặp vòng trên cùng Set~2 (4-way), nếu dùng LRU hay FIFO thì mỗi lượt đọc lại đẩy đúng block sắp cần ra ngoài nên Hit Rate gần như về 0\%. Nhờ dùng Xorshift32, thiết kế vẫn giữ được Hit Rate 60,60\% (AMAT = 5,334 chu kỳ), mà phần cứng chỉ tốn một thanh ghi dịch 32~bit, không phải làm thêm mạch theo dõi thứ tự truy cập.
+    \item \textbf{Đánh đổi của Write-Through và No-Write-Allocate:} Cách làm này giúp bỏ hẳn dirty bit và không phải chịu thêm chu kỳ write-back mỗi lúc thay Cache Line, dữ liệu trong RAM lúc nào cũng khớp ngay sau khi ghi. Đổi lại, lệnh ghi nào cũng phải qua \texttt{STATE\_WT\_WRITE} và chờ đúng bằng độ trễ RAM, nên kiến trúc này lợi nhất khi chương trình đọc nhiều hơn ghi.
+\end{itemize}
+
+\subsubsection{Đánh giá phương pháp kiểm thử và cách khai thác công cụ}
+
+\begin{itemize}
+    \item \textbf{Kiểm thử cuốn chiếu kết hợp tự kiểm tra (self-checking):} Thay vì ghép hết vào rồi mới dò lỗi, quá trình kiểm thử chạy cuốn chiếu từ Unit Test lên D-Cache - RAM rồi mới chạy chương trình thật trên CPU, nên hỏng ở khối nào khoanh vùng ngay được ở khối đó. Cả 12 testbench đều tự so với giá trị chuẩn và shadow counter sau từng giao dịch; riêng trên \texttt{tb\_benchmark\_adv.v}, AMAT đếm từng chu kỳ thực tế khớp 100\% với công thức lý thuyết.
+    \item \textbf{Chủ động ép tình huống biên và tải nặng:} Các bài kiểm thử cố tình kéo reset bất đồng bộ cắt ngang ở từng chu kỳ $T = 1..10$, chèn xung reset ngắn 2~ns, ép \texttt{RAM\_LATENCY = 1, 2, 50} và chạy 1500 giao dịch ngẫu nhiên. Nhờ vậy mới chặn sớm được các lỗi dễ bỏ sót như bộ đếm cộng lặp trong lúc stall, xung sự kiện rò ra ngoài \texttt{STATE\_IDLE}, hay tín hiệu trạng thái bị trôi sau lệnh \texttt{HLT}.
+    \item \textbf{Tự động hóa hồi quy với chuỗi công cụ EDA mã nguồn mở:} Mỗi lần chỉnh sửa RTL, chỉ cần chạy \texttt{run\_tests.ps1} trên PowerShell để \texttt{iverilog -g2001 -Wall} biên dịch chặt theo chuẩn IEEE 1364-2001 và \texttt{vvp} chạy lại trọn 12 suite, kết hợp mở tệp VCD trên VaporView soi từng cạnh xung nhịp và đối chiếu tính tay độc lập.
+\end{itemize}
+
+\subsubsection{Giới hạn hiện tại và hướng phát triển}
+
+Phạm vi hiện tại mới dừng ở mô phỏng hành vi RTL với mô hình RAM giả lập theo tham số, chưa tổng hợp lên FPGA hay ASIC để đo thực tế số LUT/FF, công suất tiêu thụ và tần số tối đa $f_{\max}$. Thiết kế hiện là D-Cache đơn nhân một cấp và công thức AMAT đang tính cho tải đọc ở \texttt{RAM\_LATENCY = 10}. Nếu phát triển tiếp, có thể thêm Write Buffer để giấu độ trễ Write-Through, thử Write-Back/Write-Allocate hoặc Pseudo-LRU để so sánh trên tải đọc/ghi hỗn hợp, và bổ sung giao thức Cache coherency (MESI) khi mở rộng lên nhiều nhân.
+
+\end{document}

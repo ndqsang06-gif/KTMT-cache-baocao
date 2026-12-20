@@ -1,0 +1,916 @@
+% !TeX program = pdflatex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{vietnam}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage[table]{xcolor}
+\usepackage{array}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.geometric}
+
+\definecolor{headerblue}{RGB}{220, 235, 252}
+\definecolor{sigcol}{gray}{0}
+\definecolor{memcol}{gray}{0}
+\definecolor{proccol}{gray}{0}
+\definecolor{deccol}{gray}{0}
+\definecolor{notecol}{gray}{0}
+\definecolor{linkcol}{gray}{0}
+\definecolor{indigocol}{HTML}{C07B3A}
+\definecolor{datayellow}{HTML}{FFF3CD}
+\colorlet{processblue}{headerblue!35}
+\definecolor{dashblue}{HTML}{4E7894}
+
+\tikzset{
+    sig/.style={
+        draw=black,
+        fill=headerblue!38,
+        rounded corners=5pt,
+        inner xsep=5pt,
+        inner ysep=3.5pt,
+        text=black,
+        align=center
+    },
+    mem/.style={
+        draw=indigocol,
+        fill=indigocol!12,
+        rounded corners=3pt,
+        inner xsep=6pt,
+        inner ysep=4.5pt,
+        text=black,
+        align=center
+    },
+    proc/.style={
+        draw=black,
+        fill=headerblue!30,
+        inner xsep=8pt,
+        inner ysep=4.5pt,
+        text=black,
+        align=center,
+        path picture={
+            \draw[black]
+                ([xshift=3pt]path picture bounding box.north west) -- ([xshift=3pt]path picture bounding box.south west)
+                ([xshift=-3pt]path picture bounding box.north east) -- ([xshift=-3pt]path picture bounding box.south east);
+        }
+    },
+    dec/.style={
+        diamond,
+        aspect=2.4,
+        draw=indigocol,
+        fill=indigocol!14,
+        inner sep=1.5pt,
+        text=black,
+        align=center
+    },
+    note/.style={
+        draw=indigocol,
+        fill=headerblue!22,
+        dashed,
+        rounded corners=3pt,
+        inner xsep=5pt,
+        inner ysep=3.5pt,
+        text=black,
+        align=center
+    }
+}
+\setlength{\aboverulesep}{0pt}
+\setlength{\belowrulesep}{0pt}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+% Không hiển thị \subsubsection trong ToC
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{3}
+
+\begin{document}
+
+\newpage
+
+\setcounter{section}{4}
+
+\section{Thiết kế D-Cache bằng Verilog}
+
+Phần này trình bày thiết kế D-Cache bằng Verilog, bao gồm cấu hình, giao tiếp, các module chức năng và cơ chế điều khiển. Thiết kế hỗ trợ đọc/ghi khi Cache Hit/Miss, nạp và thay thế Line, đồng thời giao tiếp với CPU và RAM theo chính sách đã chọn.
+
+Hệ thống sử dụng địa chỉ 16~bit theo đơn vị byte và truy cập word 16~bit với yêu cầu căn chỉnh phù hợp. Phạm vi thực hiện giới hạn ở hệ thống đơn nhân với D-Cache một cấp kết nối trực tiếp với RAM, không xét vấn đề Cache coherency. CPU và RAM chỉ được mô tả ở mức cần thiết để minh họa hoạt động của Cache.
+
+\subsection{Thông số kiến trúc của D-Cache}
+
+\subsubsection{Bảng thông số}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{l r}
+        \toprule
+        \rowcolor{headerblue} \textbf{Thành phần} & \textbf{Giá trị}                   \\
+        \midrule
+        Độ rộng địa chỉ                           & 16 bit                             \\
+        Không gian địa chỉ RAM                    & $2^{16}$ byte = 64 KB              \\
+        Số lượng Set                              & 4                                  \\
+        Số Way trên mỗi Set                       & 4                                  \\
+        Tổng số Cache Line                        & 16                                 \\
+        Số word trên mỗi Line                     & 8 word                             \\
+        Độ rộng một word                          & 16 bit                             \\
+        Kích thước một Line                       & 128 bit = 16 B                     \\
+        Dung lượng data Cache                     & 256 B                              \\
+        Cách tổ chức Cache                        & 4-way Set-Associative              \\
+        Chính sách thay thế                       & Ưu tiên Way invalid, sau đó Random \\
+        Chính sách Write Hit                      & Write-Through                      \\
+        Chính sách Write Miss                     & No-Write-Allocate                  \\
+        Độ trễ Read Hit                           & 1 chu kỳ                           \\
+        Độ trễ truy cập RAM                       & 10 chu kỳ                          \\
+        \bottomrule
+    \end{tabular}
+    \caption{Thông số kiến trúc của D-Cache.}
+    \label{tab:cache_params}
+\end{table}
+
+\textbf{Cơ sở lựa chọn cấu hình:}
+\begin{itemize}
+    \item \textbf{Cache 4-way, 4 set, line 16 B:} Dung lượng nhỏ, thuận tiện mô phỏng, kiểm thử và quan sát waveform; minh họa cache hit, miss, conflict miss và thay thế dữ liệu.
+    \item \textbf{Random replacement:} Có cách triển khai đơn giản, giúp giảm độ phức tạp trong thiết kế và mô phỏng so với LRU và FIFO.
+    \item \textbf{Write-Through:} Đảm bảo RAM được cập nhật ngay sau mỗi thao tác ghi thành công, không cần sử dụng dirty bit.
+    \item \textbf{No-Write-Allocate:} Khi xảy ra Write Miss, dữ liệu được ghi trực tiếp xuống RAM mà không cần nạp Cache Line vào Cache.
+\end{itemize}
+
+\subsubsection{Cấu trúc Cache Line}
+
+Mỗi Cache Line gồm có Valid bit, Tag và Data block 128~bit:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, font=\small]
+        % Khối Cache Line tổng thể (Valid + Tag + Data)
+        \fill[headerblue!38] (0,0) rectangle (11.6,0.6);
+        \draw (0,0) rectangle (1.4,0.6) node[pos=0.5] {\textbf{Valid}};
+        \draw (1.4,0) rectangle (3.6,0.6) node[pos=0.5] {\textbf{Tag}};
+        \draw (3.6,0) rectangle (11.6,0.6) node[pos=0.5] {\textbf{Data}};
+
+        % Chỉ số bit phía trên
+        \node[above, inner sep=2pt] at (0.7,0.6) {\texttt{138}};
+        \node[above, inner sep=2pt] at (1.7,0.6) {\texttt{137}};
+        \node[above, inner sep=2pt] at (3.3,0.6) {\texttt{128}};
+        \node[above, inner sep=2pt] at (3.9,0.6) {\texttt{127}};
+        \node[above, inner sep=2pt] at (11.35,0.6) {\texttt{0}};
+
+        % Đường gióng thẳng từ khối Data xuống thanh 8 word
+        \draw[dashed, black] (3.6,0) -- (3.6,-0.45);
+        \draw[dashed, black] (11.6,0) -- (11.6,-0.45);
+
+        % Thứ tự W7 .. W0 khớp với thứ tự bit 127 .. 0 từ trái sang phải.
+        \foreach \i in {0,...,7} {
+                \pgfmathsetmacro{\xstart}{3.6 + (7-\i)*1.0}
+                \pgfmathsetmacro{\xmid}{\xstart + 0.5}
+                \fill[headerblue!22] (\xstart,-1.3) rectangle (\xstart+1.0,-0.45);
+                \draw (\xstart,-1.3) rectangle (\xstart+1.0,-0.45);
+                \node at (\xmid,-0.69) {\textbf{W\i}};
+                \node[font=\footnotesize] at (\xmid,-1.07) {16 bit};
+            }
+    \end{tikzpicture}
+    \caption{Cấu trúc một Cache Line và phân chia các word trong khối Data.}
+    \label{fig:cache_line_struct}
+\end{figure}
+
+Để thuận tiện cho việc thiết kế RTL, thông tin điều khiển (Valid bit và Tag) được lưu trữ riêng với Data block trong hai cấu trúc độc lập.
+
+\subsubsection{Phân tách địa chỉ}
+
+Để phù hợp với cấu trúc Cache Line, địa chỉ 16~bit được phân chia thành các trường:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, font=\small]
+        % Các trường của địa chỉ 16 bit
+        \fill[headerblue!38] (0,0) rectangle (11.6,0.6);
+        \draw (0,0) rectangle (4.6,0.6) node[pos=0.5] {\textbf{Tag (10)}};
+        \draw (4.6,0) rectangle (7.0,0.6) node[pos=0.5] {\textbf{Index (2)}};
+        \draw (7.0,0) rectangle (10.4,0.6) node[pos=0.5] {\textbf{Word\_Offset (3)}};
+        \draw (10.4,0) rectangle (11.6,0.6) node[pos=0.5] {\textbf{0}};
+
+        % Chỉ số bit phía trên
+        \node[above, inner sep=2pt] at (0.3,0.6) {\texttt{15}};
+        \node[above, inner sep=2pt] at (4.3,0.6) {\texttt{6}};
+        \node[above, inner sep=2pt] at (4.9,0.6) {\texttt{5}};
+        \node[above, inner sep=2pt] at (6.7,0.6) {\texttt{4}};
+        \node[above, inner sep=2pt] at (7.3,0.6) {\texttt{3}};
+        \node[above, inner sep=2pt] at (10.1,0.6) {\texttt{1}};
+        \node[above, inner sep=2pt] at (11.0,0.6) {\texttt{0}};
+    \end{tikzpicture}
+    \caption{Cấu trúc phân tách các trường của địa chỉ 16 bit.}
+    \label{fig:address_breakdown}
+\end{figure}
+
+\begin{itemize}
+    \item \texttt{Tag} (bit 15--6): Xác định Way chứa dữ liệu cần truy cập trong Set đã chọn.
+    \item \texttt{Index} (bit 5--4): Gồm 2 bit, tạo ra 4 giá trị khác nhau, tương ứng với 4 Set của Cache.
+    \item \texttt{Offset} (bit 3--0): Gồm 4 bit, xác định vị trí dữ liệu trong Cache Line 16~B, bao gồm:
+          \begin{itemize}
+              \item \texttt{Word\_Offset} (bit 3--1): Chọn một trong 8 word của Line.
+              \item \texttt{Byte\_Offset} (bit 0): Luôn bằng 0 do hệ thống chỉ hỗ trợ truy cập word 16~bit có căn chỉnh. Vì vậy, địa chỉ truy cập luôn chia hết cho 2.
+          \end{itemize}
+\end{itemize}
+
+\subsection{Mô hình phân cấp module của hệ thống}
+
+Hệ thống được phân thành các module, mỗi module đảm nhiệm một khối chức năng riêng.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        % Cấp 1 (Cao nhất): system (Đỏ Đô proccol - độ đậm nền 28%)
+        \fill[headerblue!35, rounded corners=2pt] (6.60,4.20) rectangle (9.00,4.85);
+        \draw[proccol, line width=1.1pt, rounded corners=2pt] (6.60,4.20) rectangle (9.00,4.85) node[pos=0.5, text=black, font=\footnotesize\bfseries] {\texttt{system}};
+
+        % Đường nối Cấp 1 -> Cấp 2
+        \draw[proccol] (7.80,4.20) -- (7.80,3.82);
+        \draw[proccol] (3.80,3.82) -- (11.80,3.82);
+        \draw[->, proccol] (3.80,3.82) -- (3.80,3.45);
+        \draw[->, proccol] (7.80,3.82) -- (7.80,3.45);
+        \draw[->, proccol] (11.80,3.82) -- (11.80,3.45);
+
+        % Cấp 2: cpu, dcache, ram_model (Tím Chàm memcol - dcache đậm 25%, khối lá 15%)
+        \fill[headerblue!35, rounded corners=2pt] (2.60,2.80) rectangle (5.00,3.45);
+        \draw[memcol, rounded corners=2pt] (2.60,2.80) rectangle (5.00,3.45) node[pos=0.5, text=black, font=\footnotesize] {\texttt{cpu}};
+
+        \fill[headerblue!35, rounded corners=2pt] (6.60,2.80) rectangle (9.00,3.45);
+        \draw[memcol, line width=1.05pt, rounded corners=2pt] (6.60,2.80) rectangle (9.00,3.45) node[pos=0.5, text=black, font=\footnotesize\bfseries] {\texttt{dcache}};
+
+        \fill[headerblue!35, rounded corners=2pt] (10.60,2.80) rectangle (13.00,3.45);
+        \draw[memcol, rounded corners=2pt] (10.60,2.80) rectangle (13.00,3.45) node[pos=0.5, text=black, font=\footnotesize] {\texttt{ram\_model}};
+
+        % Đường nối Cấp 2 (dcache) -> Cấp 3
+        \draw[memcol] (7.80,2.80) -- (7.80,2.42);
+        \draw[memcol] (3.80,2.42) -- (11.80,2.42);
+        \draw[->, memcol] (3.80,2.42) -- (3.80,2.05);
+        \draw[->, memcol] (7.80,2.42) -- (7.80,2.05);
+        \draw[->, memcol] (11.80,2.42) -- (11.80,2.05);
+
+        % Cấp 3: cache_ctrl, cache_datapath, stats_counter (Xanh Navy sigcol - cache_datapath đậm 23%, khối lá 14%)
+        \fill[headerblue!35, rounded corners=2pt] (2.45,1.40) rectangle (5.15,2.05);
+        \draw[sigcol, rounded corners=2pt] (2.45,1.40) rectangle (5.15,2.05) node[pos=0.5, text=black, font=\footnotesize] {\texttt{cache\_ctrl}};
+
+        \fill[headerblue!35, rounded corners=2pt] (6.40,1.40) rectangle (9.20,2.05);
+        \draw[sigcol, line width=1.05pt, rounded corners=2pt] (6.40,1.40) rectangle (9.20,2.05) node[pos=0.5, text=black, font=\footnotesize\bfseries] {\texttt{cache\_datapath}};
+
+        \fill[headerblue!35, rounded corners=2pt] (10.45,1.40) rectangle (13.15,2.05);
+        \draw[sigcol, rounded corners=2pt] (10.45,1.40) rectangle (13.15,2.05) node[pos=0.5, text=black, font=\footnotesize] {\texttt{stats\_counter}};
+
+        % Đường nối Cấp 3 (cache_datapath) -> Cấp 4
+        \draw[sigcol] (7.80,1.40) -- (7.80,1.02);
+        \draw[sigcol] (1.20,1.02) -- (14.40,1.02);
+        \foreach \x in {1.20, 3.84, 6.48, 9.12, 11.76, 14.40} {
+                \draw[->, sigcol] (\x,1.02) -- (\x,0.65);
+            }
+
+        % Cấp 4 (Thấp nhất): 6 module con của cache_datapath (Xanh Lục Bảo deccol - độ đậm nền 12%)
+        \fill[headerblue!35, rounded corners=2pt] (0.00,0.00) rectangle (2.40,0.65);
+        \draw[deccol, rounded corners=2pt] (0.00,0.00) rectangle (2.40,0.65) node[pos=0.5, text=black] {\texttt{tag\_valid\_array}};
+
+        \fill[headerblue!35, rounded corners=2pt] (2.64,0.00) rectangle (5.04,0.65);
+        \draw[deccol, rounded corners=2pt] (2.64,0.00) rectangle (5.04,0.65) node[pos=0.5, text=black] {\texttt{data\_bank}};
+
+        \fill[headerblue!35, rounded corners=2pt] (5.28,0.00) rectangle (7.68,0.65);
+        \draw[deccol, rounded corners=2pt] (5.28,0.00) rectangle (7.68,0.65) node[pos=0.5, text=black] {\texttt{hit\_logic}};
+
+        \fill[headerblue!35, rounded corners=2pt] (7.92,0.00) rectangle (10.32,0.65);
+        \draw[deccol, rounded corners=2pt] (7.92,0.00) rectangle (10.32,0.65) node[pos=0.5, text=black] {\texttt{word\_select}};
+
+        \fill[headerblue!35, rounded corners=2pt] (10.56,0.00) rectangle (12.96,0.65);
+        \draw[deccol, rounded corners=2pt] (10.56,0.00) rectangle (12.96,0.65) node[pos=0.5, text=black] {\texttt{word\_write\_port}};
+
+        \fill[headerblue!35, rounded corners=2pt] (13.20,0.00) rectangle (15.60,0.65);
+        \draw[deccol, rounded corners=2pt] (13.20,0.00) rectangle (15.60,0.65) node[pos=0.5, text=black] {\texttt{replace\_sel}};
+    \end{tikzpicture}
+    \caption{Sơ đồ phân cấp các module trong hệ thống.}
+    \label{fig:module_hierarchy}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{l >{\raggedright\arraybackslash}p{11.0cm}}
+        \toprule
+        \rowcolor{headerblue} \textbf{Module} & \textbf{Chức năng}                                                                          \\
+        \midrule
+        \texttt{dcache}                       & Module cấp cao của D-Cache, kết nối bộ điều khiển, datapath và thực hiện giao tiếp với RAM. \\
+        \texttt{cache\_ctrl}                  & Điều khiển FSM, xử lý Cache Hit/Miss, truyền các tín hiệu đọc/ghi đến RAM.                  \\
+        \texttt{cache\_datapath}              & Kết nối các khối lưu trữ, so sánh Tag, chọn dữ liệu, ghi Word và chọn Way thay thế.         \\
+        \texttt{tag\_valid\_array}            & Lưu Tag và Valid bit của 4 Set $\times$ 4 Way; cập nhật metadata khi nạp Line.              \\
+        \texttt{data\_bank}                   & Lưu dữ liệu của các Cache Line 128 bit.                                                     \\
+        \texttt{hit\_logic}                   & So sánh Tag, phát hiện Cache Hit/Miss và xác định Way chứa dữ liệu phù hợp.                 \\
+        \texttt{word\_select}                 & Chọn Way, chọn Word trong Cache Line và chuyển tiếp dữ liệu từ RAM khi nạp Line hoàn tất.   \\
+        \texttt{word\_write\_port}            & Giải mã vị trí Word cần ghi và tạo tín hiệu cho phép ghi đến Way tương ứng.                 \\
+        \texttt{replace\_sel}                 & Sinh lựa chọn Way thay thế ngẫu nhiên khi Set đã đầy.                                       \\
+        \texttt{stats\_counter}               & Đếm số lượt đọc, ghi, Cache Hit/Miss, hỗ trợ kiểm thử.                                      \\
+        \bottomrule
+    \end{tabular}
+    \caption{Chức năng các module trong thiết kế D-Cache.}
+    \label{tab:system_modules}
+\end{table}
+
+Các module nằm ngoài D-Cache chỉ đóng vai trò tạo môi trường tích hợp và kiểm thử. \texttt{system} là module tích hợp cao nhất, kết nối CPU, D-Cache và RAM thành một hệ thống hoàn chỉnh. Module \texttt{cpu} là CPU 16 bit, thiết kế theo kiến trúc Harvard, tạo ra các yêu cầu đọc/ghi dữ liệu và trao đổi dữ liệu với D-Cache. Module \texttt{ram\_model} mô phỏng RAM 64 KB, cung cấp Cache Line và tiếp nhận dữ liệu ghi từ D-Cache.
+
+Các module này được giản lược ở mức cần thiết để phục vụ việc kiểm thử thiết kế D-Cache. Tên module trong RTL tương ứng với tên module trong sơ đồ.
+
+\subsection{Cấu trúc kết nối và giao tiếp của D-Cache}
+
+\subsubsection{Giao tiếp với CPU}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{l l c >{\raggedright\arraybackslash}p{7.2cm}}
+        \toprule
+        \rowcolor{headerblue} \textbf{Tín hiệu} & \textbf{Hướng} & \textbf{Độ rộng (bit)} & \textbf{Chức năng}                   \\
+        \midrule
+        \texttt{clk}                            & Input          & 1                      & Tín hiệu xung clock đồng bộ hệ thống \\
+        \texttt{rst\_n}                         & Input          & 1                      & Tín hiệu reset tích cực mức thấp     \\
+        \texttt{address}                        & Input          & 16                     & Địa chỉ của dữ liệu cần truy cập     \\
+        \texttt{write\_data}                    & Input          & 16                     & Dữ liệu cần ghi vào bộ nhớ           \\
+        \texttt{data\_out}                      & Output         & 16                     & Dữ liệu trả về cho CPU               \\
+        \texttt{read\_enable}                   & Input          & 1                      & Tín hiệu yêu cầu đọc dữ liệu         \\
+        \texttt{write\_enable}                  & Input          & 1                      & Tín hiệu yêu cầu ghi dữ liệu         \\
+        \texttt{ready}                          & Output         & 1                      & Báo hiệu hoàn tất truy cập bộ nhớ    \\
+        \bottomrule
+    \end{tabular}
+    \caption{Các tín hiệu giao tiếp giữa D-Cache và CPU.}
+    \label{tab:cpu_interface}
+\end{table}
+
+\subsubsection{Giao tiếp với RAM}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{l l c >{\raggedright\arraybackslash}p{7.2cm}}
+        \toprule
+        \rowcolor{headerblue} \textbf{Tín hiệu} & \textbf{Hướng} & \textbf{Độ rộng (bit)} & \textbf{Chức năng}            \\
+        \midrule
+        \texttt{ram\_read}                      & Output         & 1                      & Yêu cầu đọc một block dữ liệu \\
+        \texttt{ram\_address}                   & Output         & 12                     & Địa chỉ của block trong RAM   \\
+        \texttt{ram\_data}                      & Input          & 128                    & Dữ liệu block trả về từ RAM   \\
+        \texttt{ram\_write}                     & Output         & 1                      & Yêu cầu ghi một word          \\
+        \texttt{ram\_waddr}                     & Output         & 16                     & Địa chỉ ghi word trong RAM    \\
+        \texttt{ram\_wdata}                     & Output         & 16                     & Dữ liệu ghi cần ghi vào RAM   \\
+        \texttt{ram\_ready}                     & Input          & 1                      & RAM báo thao tác hoàn tất     \\
+        \bottomrule
+    \end{tabular}
+    \caption{Các tín hiệu giao tiếp giữa D-Cache và RAM.}
+    \label{tab:ram_interface}
+\end{table}
+
+\subsubsection{Sơ đồ liên kết D-Cache với CPU và RAM}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=2.0mm, width=1.5mm]}, font=\small, yscale=0.86]
+        % Khối CPU
+        \fill[headerblue!35, rounded corners=3pt] (0,0.3) rectangle (2.0,5.5);
+        \draw[rounded corners=3pt] (0,0.3) rectangle (2.0,5.5) node[pos=0.5, font=\bfseries] {CPU};
+
+        % Khối bao D-Cache
+        \fill[headerblue!15, rounded corners=3pt] (5.4,0.0) rectangle (10.0,5.8);
+        \draw[rounded corners=3pt] (5.4,0.0) rectangle (10.0,5.8);
+        \node[font=\bfseries] at (7.7,5.48) {D-Cache};
+
+        % Hai khối chức năng bên trong D-Cache
+        \fill[headerblue!55, rounded corners=2pt] (5.7,3.3) rectangle (9.7,4.8);
+        \draw[rounded corners=2pt] (5.7,3.3) rectangle (9.7,4.8);
+        \node[align=center, font=\footnotesize] at (7.7,4.05) {\textbf{Bộ điều khiển}\\\texttt{cache\_ctrl}};
+
+        \fill[headerblue!55, rounded corners=2pt] (5.7,0.65) rectangle (9.7,2.25);
+        \draw[rounded corners=2pt] (5.7,0.65) rectangle (9.7,2.25);
+        \node[align=center, font=\footnotesize] at (7.7,1.45) {\textbf{Đường dữ liệu}\\\texttt{cache\_datapath}};
+
+        % Luồng tương tác nội bộ giữa cache_ctrl và cache_datapath
+        \draw[->, densely dashed] (7.1,2.25) -- node[left, font=\scriptsize, inner sep=2pt] {\texttt{cache\_hit}} (7.1,3.3);
+        \draw[->, densely dashed] (8.1,3.3) -- node[right, font=\scriptsize, inner sep=2pt, align=left] {\texttt{refill\_we}\\[-2pt]\texttt{sel\_refill}} (8.1,2.25);
+
+        % Khối RAM
+        \fill[headerblue!35, rounded corners=3pt] (13.6,0.3) rectangle (15.5,5.5);
+        \draw[rounded corners=3pt] (13.6,0.3) rectangle (15.5,5.5) node[pos=0.5, font=\bfseries] {RAM};
+
+        % Tín hiệu đồng bộ hệ thống (clk, rst_n)
+        \draw[->, densely dashed] (7.2,-0.55) -- (7.2,0.0);
+        \node[below, font=\scriptsize] at (7.2,-0.55) {\texttt{clk}};
+        \draw[->, densely dashed] (8.2,-0.55) -- (8.2,0.0);
+        \node[below, font=\scriptsize] at (8.2,-0.55) {\texttt{rst\_n}};
+
+        % 1. Luồng điều khiển CPU <-> cache_ctrl
+        \draw[->, densely dashed] (2.0,4.30) -- (5.7,4.30);
+        \node[above, inner sep=1.5pt, font=\scriptsize] at (3.70,4.30) {\texttt{read\_enable}};
+        \node[below, inner sep=1.5pt, font=\scriptsize] at (3.70,4.30) {\texttt{write\_enable}};
+
+        \draw[<-, densely dashed] (2.0,3.7) -- (5.7,3.7);
+        \node[above, inner sep=1.5pt, font=\scriptsize] at (3.45,3.25) {\texttt{ready}};
+
+        % 2. Luồng địa chỉ và dữ liệu CPU <-> cache_datapath
+        \draw[->] (2.0,2.05) -- (5.7,2.05);
+        \node[above, inner sep=1.5pt, font=\scriptsize] at (3.9,2.05) {\texttt{address[15:0]}};
+
+        \draw[->] (2.0,1.7) -- (5.7,1.7);
+        \node[above, inner sep=1.5pt, font=\scriptsize] at (3.8,1.3) {\texttt{write\_data[15:0]}};
+
+        \draw[<-] (2.0,0.85) -- (5.7,0.85);
+        \node[above, inner sep=1.5pt, font=\scriptsize] at (3.45,0.85) {\texttt{data\_out[15:0]}};
+
+        % 3. Luồng D-Cache <-> RAM
+        \draw[->, densely dashed] (9.7,4.55) -- (13.6,4.55);
+        \node[above, inner sep=1.5pt, font=\scriptsize] at (11.80,4.55) {\texttt{ram\_read}};
+
+        \draw[->,densely dashed] (9.7,4.00) -- (13.6,4.00);
+        \node[above, inner sep=1.5pt, font=\scriptsize] at (11.80,4.00) {\texttt{ram\_write}};
+
+        \draw[<-, densely dashed] (9.7,3.55) -- (13.6,3.55);
+        \node[below, inner sep=1.5pt, font=\scriptsize] at (11.80,3.55) {\texttt{ram\_ready}};
+
+        \draw[<-] (9.7,1.42) -- (13.6,1.42);
+        \node[above, inner sep=1.5pt, font=\scriptsize] at (11.80,1.42) {\texttt{ram\_data[127:0]}};
+
+        % Các bus địa chỉ/dữ liệu RAM đi trực tiếp qua top-level dcache.
+        \draw[->] (2.0,2.05) -- (2.75,2.05) |- (2.75,6.25) -| (14.55,5.5);
+        \node[above, inner sep=1.5pt, font=\scriptsize] at (8.15,6.25) {\texttt{address} $\rightarrow$ \texttt{ram\_address}};
+        \draw[->] (2.0,1.7) -- (2.45,1.7) |- (2.45,6.95) -| (15.0,5.5);
+        \node[above, inner sep=1.5pt, font=\scriptsize] at (8.15,6.95) {\texttt{write\_data} $\rightarrow$ \texttt{ram\_waddr, ram\_wdata}};
+
+        % Chú giải quy ước đường nối
+        \draw[->] (2.2,-1.15) -- (3.2,-1.15) node[right, font=\scriptsize] {Đường địa chỉ / dữ liệu};
+        \draw[->, densely dashed] (7.8,-1.15) -- (8.8,-1.15) node[right, font=\scriptsize] {Tín hiệu điều khiển / trạng thái / đồng bộ};
+    \end{tikzpicture}
+    \caption{Sơ đồ khối và luồng xử lý dữ liệu giữa CPU, D-Cache và RAM.}
+    \label{fig:cpu_dcache_ram}
+\end{figure}
+
+Trong sơ đồ:
+\begin{itemize}
+    \item CPU gửi địa chỉ, yêu cầu đọc/ghi và dữ liệu cần ghi đến D-Cache.
+    \item D-Cache trả dữ liệu đọc và tín hiệu \texttt{ready} về CPU khi hoàn tất việc truy cập.
+    \item Khi đọc và Cache Miss, D-Cache gửi yêu cầu đọc cùng địa chỉ Line đến RAM.
+    \item Khi thực hiện ghi, D-Cache gửi địa chỉ word và dữ liệu ghi xuống RAM theo chính sách Write-Through.
+    \item Khi xảy ra Write Miss, D-Cache ghi trực tiếp dữ liệu xuống RAM và không nạp Cache Line tương ứng theo chính sách No-Write-Allocate.
+    \item Không bật đồng thời \texttt{read\_enable} và \texttt{write\_enable}.
+    \item RAM trả về một Line dữ liệu qua \texttt{ram\_data} hoặc xác nhận thao tác truy cập đã hoàn tất qua \texttt{ram\_ready}.
+\end{itemize}
+
+\subsection{Thiết kế Cache Datapath}
+
+\subsubsection{Module \texttt{tag\_valid\_array}}
+
+Với mỗi giá trị \texttt{index}, module đọc đồng thời Tag và Valid bit của cả 4 Way trong Set tương ứng, rồi xuất qua \texttt{tag\_bank} và \texttt{valid\_bank}. Khi \texttt{rst\_n = 0}, toàn bộ Valid bit được xóa. Khi \texttt{refill\_we = 1} tại cạnh lên của \texttt{clk}, module ghi \texttt{addr\_tag} vào way \texttt{refill\_way} của set \texttt{index} và đặt Valid bit tương ứng lên 1, xác nhận Cache Line vừa được nạp đã hợp lệ.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \tikzset{sig/.append style={draw=black,fill=datayellow}, mem/.append style={draw=black,fill=datayellow}, proc/.append style={draw=black,fill=processblue}, dec/.append style={draw=black,fill=processblue}, note/.append style={draw=black,fill=datayellow}}
+        % 1. Nhánh Reset (Hàng trên: y = 4.65)
+        \node[sig]  (RST) at (0.60,4.65) {\texttt{rst\_n}};
+        \node[dec]  (D1)  at (3.60,4.65) {\texttt{rst\_n = 0?}};
+        \node[proc] (CLR) at (7.35,4.65) {Xóa toàn bộ\\16 Valid bit};
+
+        \draw[->, linkcol] (RST.east) -- (D1.west);
+        \draw[->, linkcol] (D1.east) -- node[above, inner sep=1.5pt, text=black] {Đúng} (CLR.west);
+
+        % 2. Nhánh kiểm tra Refill (Hàng giữa: y = 2.80) và khối Ghi Refill ở dưới (y = 0.20)
+        \node[dec]  (D2)   at (3.60,2.80) {\texttt{refill\_we = 1?}};
+        \node[sig]  (KEEP) at (7.35,2.80) {mảng\\giữ nguyên};
+        \node[proc, inner ysep=5.5pt] (WRT)  at (3.60,0.20) {Ghi refill tại\\Set \texttt{index},\\Way \texttt{refill\_way}};
+
+        \draw[->, linkcol] (D1.south) -- node[right, inner sep=2pt, text=black] {Sai} (D2.north);
+        \draw[->, linkcol] (D2.east)  -- node[above, inner sep=1.5pt, text=black] {Sai} (KEEP.west);
+
+        \draw[->, linkcol] (D2.south) --
+        node[right, inner sep=2.5pt, text=black, align=left] {Đúng,\\[-1pt]\texttt{posedge clk}}
+        (WRT.north);
+
+        % Đầu vào addr_tag và refill_way ở bên trái đi vào WRT
+        \node[sig] (AT)  at (0.60,0.62) {\texttt{addr\_tag[9:0]}};
+        \node[sig] (RWY) at (0.60,-0.22) {\texttt{refill\_way[1:0]}};
+
+        \draw[->, linkcol] (AT.east)  -- (AT.east -| WRT.west);
+        \draw[->, linkcol] (RWY.east) -- (RWY.east -| WRT.west);
+
+        % 3. Khối mảng nhớ MEM (tag_mem, valid_mem)
+        \node[mem] (MEM) at (10.85,4.45) {\texttt{tag\_mem[0:3][0:3]},\\\texttt{valid\_mem[0:3][0:3]}\\4 Set $\times$ 4 Way};
+
+        \draw[->, linkcol] (CLR.east) -- (CLR.east -| MEM.west);
+        \draw[->, linkcol] (WRT.east) --
+        node[above, inner sep=1.5pt, text=black] {\texttt{tag} $\leftarrow$ \texttt{addr\_tag}}
+        node[below, inner sep=1.5pt, text=black] {\texttt{valid} $\leftarrow 1$}
+        (8.95,0.20) |- ([yshift=-0.20cm]MEM.west);
+
+        % 4. Nhánh Đọc đồng thời (RD, index, tag_bank, valid_bank)
+        \node[proc] (RD)  at (10.85,1.65) {Đọc đồng thời\\Tag, Valid\\cả 4 Way của\\Set \texttt{index}};
+        \node[sig]  (IDX) at (10.85,0.00) {\texttt{index[1:0]}};
+        \node[sig]  (TB)  at (13.95,2.00) {\texttt{tag\_bank[39:0]}};
+        \node[sig]  (VB)  at (13.95,1.30) {\texttt{valid\_bank[3:0]}};
+
+        \draw[->, linkcol] (MEM.south) -- (RD.north);
+        \draw[->, linkcol] (IDX.north) -- (RD.south);
+        \draw[->, linkcol] (RD.east |- TB.west) -- (TB.west);
+        \draw[->, linkcol] (RD.east |- VB.west) -- (VB.west);
+    \end{tikzpicture}
+    \caption{Sơ đồ hoạt động của module \texttt{tag\_valid\_array}.}
+    \label{fig:tag_valid_array}
+\end{figure}
+
+\subsubsection{Module \texttt{data\_bank}}
+
+Mảng dữ liệu gồm 4 Set $\times$ 4 Way. Module đọc đồng thời 4 Line tại Set được chọn. Khi nạp Line, module ghi 128~bit vào Way do \texttt{refill\_way} chọn; khi Write Hit, module chỉ cập nhật word được chọn nếu \texttt{way\_we[w]} và \texttt{word\_mask[k]} cùng bật. Các word khác được giữ nguyên. Mảng dữ liệu không cần reset vì tính hợp lệ của Line do \texttt{tag\_valid\_array} quản lý.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \tikzset{sig/.append style={draw=black,fill=datayellow}, mem/.append style={draw=black,fill=datayellow}, proc/.append style={draw=black,fill=processblue}, dec/.append style={draw=black,fill=processblue}, note/.append style={draw=black,fill=datayellow}}
+        % 1. Nhánh Ghi cả Line (Hàng trên: y = 6.10) và kiểm tra refill_we (y = 4.00)
+        \node[sig] (RFD) at (0.60,6.52) {\texttt{refill\_data[127:0]}};
+        \node[sig] (RWY) at (0.60,5.68) {\texttt{refill\_way[1:0]}};
+        \node[proc, inner ysep=5.5pt] (RF) at (4.15,6.10) {Ghi cả Line 128 bit\\Set \texttt{index},\\Way \texttt{refill\_way}};
+
+        \draw[->, linkcol] (RFD.east) -- (RFD.east -| RF.west);
+        \draw[->, linkcol] (RWY.east) -- (RWY.east -| RF.west);
+
+        \node[sig] (RWE) at (0.60,4.00) {\texttt{refill\_we}};
+        \node[dec] (D)   at (4.15,4.00) {\texttt{refill\_we = 1?}};
+
+        \draw[->, linkcol] (RWE.east) -- (D.west);
+        \draw[->, linkcol] (D.north)  -- node[right, inner sep=2pt, text=black] {Đúng} (RF.south);
+
+        % 2. Nhánh Ghi 1 word khi Write Hit (y = 1.75 và y = -0.55)
+        \node[dec, aspect=2.2] (WM) at (4.15,1.75) {\texttt{way\_we[w] AND}\\\texttt{word\_mask[k] = 1?}};
+        \node[sig] (KEEP) at (8.20,1.75) {word\\giữ nguyên};
+
+        \draw[->, linkcol] (D.south)  -- node[right, inner sep=2pt, text=black] {Sai} (WM.north);
+        \draw[->, linkcol] (WM.east)  -- node[above, inner sep=1.5pt, text=black] {Sai} (KEEP.west);
+
+        \node[sig]  (WD) at (0.60,-0.55) {\texttt{write\_data[15:0]}};
+        \node[proc] (WW) at (4.15,-0.55) {Ghi 1 word 16 bit\\\texttt{data\_mem[index][w]}\\\texttt{[16k +: 16]}};
+
+        \draw[->, linkcol] (WD.east)  -- (WW.west);
+        \draw[->, linkcol] (WM.south) -- node[right, inner sep=2pt, text=black] {Đúng} (WW.north);
+
+        % 3. Khối mảng nhớ MEM và ghi chú không reset phần cứng
+        \node[note] (NOTE) at (8.20,4.85) {Mảng data không\\reset phần cứng};
+        \node[mem]  (MEM)  at (11.55,4.85) {\texttt{data\_mem[3][3]}\\4 Set $\times$ 4 Way\\$\times$ 128 bit};
+
+        \draw[->, linkcol] (RF.east) --
+        node[above, inner sep=1.5pt, text=black] {\texttt{line} $\leftarrow$ \texttt{refill\_data}}
+        (9.70,6.10) |- ([yshift=0.25cm]MEM.west);
+        \draw[->, dashblue, text=black, densely dashed] (NOTE.east) -- (MEM.west);
+        \draw[->, linkcol] (WW.east) --
+        node[above, inner sep=1.5pt, text=black] {\texttt{word} $\leftarrow$ \texttt{write\_data}}
+        (9.70,-0.55) |- ([yshift=-0.25cm]MEM.west);
+
+        % 4. Nhánh Đọc đồng thời 4 Line
+        \node[proc] (RD)  at (11.55,1.75) {Đọc đồng thời\\4 Line của\\Set \texttt{index}};
+        \node[sig]  (IDX) at (11.55,-0.55) {\texttt{index[1:0]}};
+        \node[sig]  (DW)  at (14.15,1.75) {\texttt{data\_way}\\\texttt{[511:0]}};
+
+        \draw[->, linkcol] (MEM.south) -- (RD.north);
+        \draw[->, linkcol] (IDX.north) -- (RD.south);
+        \draw[->, linkcol] (RD.east)   -- (DW.west);
+    \end{tikzpicture}
+    \caption{Sơ đồ hoạt động của module \texttt{data\_bank}.}
+    \label{fig:data_bank}
+\end{figure}
+
+\subsubsection{Module \texttt{hit\_logic}}
+
+Module sử dụng một khối so sánh tag song song cho 4 Way, tạo \texttt{hit[3:0]} và mã hóa Way trúng thành \texttt{way\_sel[1:0]}.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize, scale=0.92, transform shape]
+        \tikzset{sig/.append style={draw=black,fill=datayellow}, mem/.append style={draw=black,fill=datayellow}, proc/.append style={draw=black,fill=processblue}, dec/.append style={draw=black,fill=processblue}, note/.append style={draw=black,fill=datayellow}}
+        % 1. Ba tín hiệu đầu vào đi thẳng ngang vào khối so sánh CMP
+        \node[sig] (TB) at (0.55,2.35) {\texttt{tag\_bank[39:0]}};
+        \node[sig] (AT) at (0.55,1.40) {\texttt{addr\_tag[9:0]}};
+        \node[sig] (VB) at (0.55,0.45) {\texttt{valid\_bank[3:0]}};
+
+        \node[proc, minimum height=2.45cm] (CMP) at (3.6,1.40) {4 bộ so sánh\\song song 10 bit\\(\texttt{tag\_i} tách từ\\\texttt{tag\_bank})};
+
+        \draw[->, linkcol] (TB.east) -- (TB.east -| CMP.west);
+        \draw[->, linkcol] (AT.east) -- (CMP.west);
+        \draw[->, linkcol] (VB.east) -- (VB.east -| CMP.west);
+
+        % 2. Đầu ra hit[3:0]
+        \node[sig] (HIT) at (10.1,1.40) {\texttt{hit[3:0]} one-hot,\\toàn 0 khi Miss};
+
+        \draw[->, linkcol] (CMP.east) --
+        node[above, align=center, inner sep=2pt, text=black] {\texttt{hit[i] = valid[i] AND}\\\texttt{(tag\_i == addr\_tag)}}
+        (HIT.west);
+
+        % 3. Nhánh cache_hit và Encoder ưu tiên 4 -> 2
+        \node[sig]  (CH)  at (14.3,1.40) {\texttt{cache\_hit}};
+        \node[proc] (ENC) at (10.1,-0.45) {Encoder ưu tiên $4 \rightarrow 2$\\\texttt{hit3 > hit2 > hit1 > hit0}};
+        \node[sig]  (WS)  at (14.3,-0.45) {\texttt{way\_sel[1:0]}};
+
+        \draw[->, linkcol] (HIT.east)  -- node[above, align=center, inner sep=2pt, text=black] {\texttt{cache\_hit}\\\texttt{= OR(hit)}} (CH.west);
+        \draw[->, linkcol] (HIT.south) -- (ENC.north);
+        \draw[->, linkcol] (ENC.east)  -- (WS.west);
+    \end{tikzpicture}
+    \caption{Sơ đồ hoạt động của module \texttt{hit\_logic}.}
+    \label{fig:hit_logic}
+\end{figure}
+
+\subsubsection{Module \texttt{word\_select}}
+Module chọn một trong 4 Way và một trong 8 word 16~bit của Line đầu vào. Khi Read Miss, \texttt{word\_off} chọn word cần thiết trực tiếp từ \texttt{refill\_data} qua đường bypass mà không cần đọc lại Cache. Tín hiệu \texttt{sel\_refill} chọn \texttt{refill\_word} hoặc \texttt{cache\_word} để đưa ra \texttt{data\_out}.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \tikzset{sig/.append style={draw=black,fill=datayellow}, mem/.append style={draw=black,fill=datayellow}, proc/.append style={draw=black,fill=processblue}, dec/.append style={draw=black,fill=processblue}, note/.append style={draw=black,fill=datayellow}}
+        % 1. Hàng trên (y = 5.50): Chọn Line từ 4 Way
+        \node[sig] (DW) at (0.45,5.92) {\texttt{data\_way[511:0]}};
+        \node[sig] (WS) at (0.45,5.08) {\texttt{way\_sel[1:0]}};
+        \node[proc, inner ysep=6.5pt] (WM) at (3.45,5.50) {Way MUX 4:1,\\128 bit};
+        \node[sig] (LN) at (6.25,5.50) {\texttt{line[127:0]}};
+
+        \draw[->, linkcol] (DW.east) -- (DW.east -| WM.west);
+        \draw[->, linkcol] (WS.east) -- (WS.east -| WM.west);
+        \draw[->, linkcol] (WM.east) -- (LN.west);
+
+        % 2. Hàng 2 (y = 3.75): Chọn cache_word từ Line (dùng mũi tên gấp khúc từ LN xuống XM)
+        \node[proc] (XM) at (3.45,3.75) {Word MUX 8:1,\\16 bit};
+        \node[sig]  (CW) at (9.05,3.75) {\texttt{cache\_word[15:0]}};
+
+        \draw[->, linkcol] (LN.south) -- (6.25,4.60) -| (XM.north);
+        \draw[->, linkcol] (XM.east) -- (CW.west);
+
+        % 3. Hàng 3 (y = 2.00): word_off dùng chung và khối chọn bypass sel_refill
+        \node[sig] (WO) at (3.45,2.00) {\texttt{word\_off[2:0]}};
+        \node[sig] (SR) at (5.85,2.00) {\texttt{sel\_refill}};
+        \node[dec] (BM) at (9.05,2.00) {\texttt{sel\_refill = 1?}};
+        \node[sig] (DO) at (12.80,2.00) {\texttt{data\_out[15:0]}};
+
+        % 4. Hàng 4 (y = 0.25): Chọn refill_word từ refill_data
+        \node[sig]  (RFD) at (0.55,1.25) {\texttt{refill\_data[127:0]}};
+        \node[proc] (XR)  at (3.45,0.25) {Word MUX 8:1,\\16 bit};
+        \node[sig]  (RW)  at (9.05,0.25) {\texttt{refill\_word[15:0]}};
+
+        \draw[->, linkcol] (WO.north)  -- (XM.south);
+        \draw[->, linkcol] (WO.south)  -- (XR.north);
+        \draw[->, linkcol] (RFD.south) |- (XR.west);
+        \draw[->, linkcol] (XR.east) -- (RW.west);
+
+        % Kết nối vào khối rẽ nhánh BM và mũi tên gấp khúc ra DO
+        \draw[->, linkcol] (CW.south) -- (BM.north);
+        \draw[->, linkcol] (RW.north) -- (BM.south);
+        \draw[->, linkcol] (SR.east)  -- (BM.west);
+
+        \draw[->, linkcol] (BM.north east) |- (12.80,2.80)
+        node[pos=0.75, above, align=center, inner sep=2pt, text=black] {Sai: chọn \texttt{cache\_word}}
+        -- (DO.north);
+        \draw[->, linkcol] (BM.south east) |- (12.80,1.20)
+        node[pos=0.75, below, align=center, inner sep=2pt, text=black] {Đúng: bypass \texttt{refill\_word}}
+        -- (DO.south);
+    \end{tikzpicture}
+    \caption{Sơ đồ hoạt động của module \texttt{word\_select}.}
+    \label{fig:word_select}
+\end{figure}
+
+\subsubsection{Module \texttt{word\_write\_port}}
+
+Module giải mã \texttt{word\_off} thành \texttt{word\_mask} để xác định word cần cập nhật.
+Khi Write Hit, chỉ Way trúng và word được chọn mới được ghi; các word còn lại giữ nguyên.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \tikzset{sig/.append style={draw=black,fill=datayellow}, mem/.append style={draw=black,fill=datayellow}, proc/.append style={draw=black,fill=processblue}, dec/.append style={draw=black,fill=processblue}, note/.append style={draw=black,fill=datayellow}}
+        % 1. Nhánh giải mã word_off -> word_mask (y = 2.20)
+        \node[sig]  (WO)  at (0.80,2.20) {\texttt{word\_off[2:0]}};
+        \node[proc] (DEC) at (5.20,2.20) {Decoder $3 \rightarrow 8$ one-hot\\(\texttt{8'h01 <{}< word\_off})};
+        \node[sig]  (M)   at (9.60,2.20) {\texttt{word\_mask[7:0]}};
+
+        \draw[->, linkcol] (WO.east)  -- (DEC.west);
+        \draw[->, linkcol] (DEC.east) -- (M.west);
+
+        % 2. Nhánh tạo tín hiệu cho phép ghi từng Way (y = 0.60)
+        \node[sig] (WE)  at (0.80,1.02) {\texttt{write\_enable}};
+        \node[sig] (HIT) at (0.80,0.18) {\texttt{hit[3:0]}};
+        \node[proc, inner ysep=8pt] (GATE) at (5.20,0.60) {Gating ghi từng Way\\\texttt{way\_we[i] = write\_enable AND hit[i]}};
+        \node[sig] (WW)  at (9.60,0.60) {\texttt{way\_we[3:0]}};
+
+        \draw[->, linkcol] (WE.east)   -- (WE.east -| GATE.west);
+        \draw[->, linkcol] (HIT.east)  -- (HIT.east -| GATE.west);
+        \draw[->, linkcol] (GATE.east) -- (WW.west);
+    \end{tikzpicture}
+    \caption{Sơ đồ hoạt động của module \texttt{word\_write\_port}.}
+    \label{fig:word_write_port}
+\end{figure}
+
+\subsubsection{Module \texttt{replace\_sel}}
+
+Module \texttt{replace\_sel} sinh \texttt{victim[1:0]} bằng Xorshift32. Nếu Set còn Way invalid, hệ thống ưu tiên Way invalid đầu tiên theo thứ tự Way 0 đến Way 3; chỉ khi Set đầy mới dùng \texttt{victim} để thay thế.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \tikzset{sig/.append style={draw=black,fill=datayellow}, mem/.append style={draw=black,fill=datayellow}, proc/.append style={draw=black,fill=processblue}, dec/.append style={draw=black,fill=processblue}, note/.append style={draw=black,fill=datayellow}}
+        % 1. Tín hiệu rst_n ở trên (y = 3.95)
+        \node[sig] (RST) at (0.70,3.95) {\texttt{rst\_n}};
+
+        % 2. Nhánh kiểm tra step_prng (y = 2.40) và khối cập nhật Xorshift32 ở dưới (y = 0.05)
+        \node[sig]  (ST)  at (0.70,2.40) {\texttt{step\_prng}};
+        \node[dec]  (D)   at (3.60,2.40) {\texttt{step\_prng = 1?}};
+        \node[proc] (UPD) at (3.60,0.05) {\texttt{prng\_reg} $\leftarrow$ \texttt{prng\_next}\\(Xorshift32: 13, 17, 5)};
+
+        \draw[->, linkcol] (ST.east) -- (D.west);
+        \draw[->, linkcol] (D.south) --
+        node[right, inner sep=2.5pt, text=black, align=left] {Đúng,\\[-1pt]\texttt{posedge clk}}
+        (UPD.north);
+
+        % 3. Thanh ghi prng_reg[31:0] và đầu ra victim[1:0]
+        \node[mem] (PR) at (8.5,2.40) {\texttt{prng\_reg[31:0]}};
+        \node[sig] (V)  at (14.6,2.40) {\texttt{victim[1:0]}};
+
+        \draw[->, linkcol] (RST.east) -|
+        node[pos=0.25, above, inner sep=1.5pt, text=black] {\texttt{rst\_n = 0}: \texttt{prng\_reg} $\leftarrow$ \texttt{PRNG\_SEED = 32'h1}}
+        (PR.north);
+        \draw[->, linkcol] (D.east) --
+        node[above, align=center, inner sep=1.5pt, text=black] {Sai:\\giữ nguyên}
+        (PR.west);
+        \draw[->, linkcol] (UPD.east) -| (PR.south);
+        \draw[->, linkcol] (PR.east) --
+        node[above, inner sep=1.5pt, text=black] {\texttt{victim = prng\_reg[1:0]}}
+        (V.west);
+    \end{tikzpicture}
+    \caption{Sơ đồ hoạt động của module \texttt{replace\_sel}.}
+    \label{fig:replace_sel}
+\end{figure}
+
+\subsection{Thiết kế Cache Controller}
+
+FSM của hệ thống được \texttt{cache\_ctrl} điều khiển thông qua 3 trạng thái:
+\begin{itemize}
+    \item \texttt{STATE\_IDLE}: Trạng thái chờ, sẵn sàng nhận yêu cầu đọc/ghi mới và kiểm tra Cache Hit/Miss.
+    \item \texttt{STATE\_MISS\_WAIT}: Đang chờ RAM trả về một Cache Line sau khi xảy ra Read Miss.
+    \item \texttt{STATE\_WT\_WRITE}: Đang chờ RAM hoàn tất thao tác ghi Write-Through.
+\end{itemize}
+
+Tín hiệu \texttt{ready} là tín hiệu tổ hợp, chỉ được bật khi yêu cầu truy cập bộ nhớ hiện tại đã hoàn tất. Cụ thể, \texttt{ready = 1} trong ba trường hợp:
+\begin{itemize}
+    \item Đọc trúng Cache ngay tại \texttt{STATE\_IDLE}.
+    \item Đọc trượt Cache nhưng RAM đã trả Line tại \texttt{STATE\_MISS\_WAIT}.
+    \item Ghi Write-Through đã được RAM xác nhận tại \texttt{STATE\_WT\_WRITE}.
+\end{itemize}
+Ở mọi trường hợp khác, \texttt{ready = 0}.
+
+$$
+    \begin{aligned}
+        \text{\texttt{ready}} = & \ ((\text{\texttt{state}} = \text{\texttt{STATE\_IDLE}}) \land \text{\texttt{read\_enable}} \land \text{\texttt{cache\_hit}}) \\
+                                & \ \lor ((\text{\texttt{state}} = \text{\texttt{STATE\_MISS\_WAIT}}) \land \text{\texttt{ram\_ready}})                         \\
+                                & \ \lor ((\text{\texttt{state}} = \text{\texttt{STATE\_WT\_WRITE}}) \land \text{\texttt{ram\_ready}})
+    \end{aligned}
+$$
+
+\subsubsection{\texttt{STATE\_IDLE}}
+
+Tại trạng thái chờ, hệ thống nhận yêu cầu mới và kiểm tra \texttt{cache\_hit}. Khi Read Hit, dữ liệu được trả về ngay; khi Read Miss, hệ thống chuyển sang chờ RAM, còn yêu cầu ghi sẽ chuyển sang trạng thái Write-Through.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \tikzset{sig/.append style={draw=black,fill=datayellow}, mem/.append style={draw=black,fill=datayellow}, proc/.append style={draw=black,fill=processblue}, dec/.append style={draw=black,fill=processblue}, note/.append style={draw=black,fill=datayellow}}
+        % 1. Cột trái (x = 0.70): 3 tín hiệu đầu vào
+        \node[sig] (CH) at (0.70,5.60) {\texttt{cache\_hit}};
+        \node[sig] (RE) at (0.70,3.40) {\texttt{read\_enable}};
+        \node[sig] (WE) at (0.70,1.20) {\texttt{write\_enable}};
+
+        % 2. Cột giữa (x = 3.80): 3 khối rẽ nhánh điều kiện
+        \node[dec] (D2) at (3.80,5.60) {\texttt{cache\_hit = 1?}};
+        \node[dec] (D1) at (3.80,3.40) {\texttt{read\_enable = 1?}};
+        \node[dec] (D3) at (3.80,1.20) {\texttt{write\_enable = 1?}};
+
+        \draw[->, linkcol] (CH.east)  -- (D2.west);
+        \draw[->, linkcol] (RE.east)  -- (D1.west);
+        \draw[->, linkcol] (WE.east)  -- (D3.west);
+
+        \draw[->, linkcol] (D1.north) -- node[right, inner sep=2pt, text=black] {Đúng} (D2.south);
+        \draw[->, linkcol] (D1.south) -- node[right, inner sep=2pt, text=black] {Sai}  (D3.north);
+
+        % 3. Cột phải (x = 10.60): Các trạng thái đích và ghi chú
+        \node[sig]  (RH)   at (10.60,7.00) {\texttt{ready = 1}, \texttt{data\_out = cache\_word}\\ngay chu kỳ request, giữ \texttt{STATE\_IDLE}};
+        \node[sig]  (MW)   at (10.60,5.60) {\texttt{ready = 0}\\\texttt{state} $\leftarrow$ \texttt{STATE\_MISS\_WAIT}};
+        \node[note] (NOTE) at (10.60,3.25) {Write Hit: Cache ghi qua \texttt{way\_we}\\ngay chu kỳ request};
+        \node[sig]  (WT)   at (10.60,1.20) {\texttt{ready = 0}\\\texttt{state} $\leftarrow$ \texttt{STATE\_WT\_WRITE}};
+        \node[sig]  (ST)   at (10.60,-0.20) {giữ \texttt{STATE\_IDLE}};
+
+        \draw[->, linkcol] (D2.north) |- node[pos=0.72, above, inner sep=1.5pt, text=black] {Đúng: Read Hit} (RH.west);
+        \draw[->, linkcol] (D2.east)  -- node[above, inner sep=1.5pt, text=black] {Sai: Read Miss} (MW.west);
+
+        \draw[->, dashblue, text=black, densely dashed] (NOTE.south) -- (WT.north);
+        \draw[->, linkcol] (D3.east)  -- node[above, inner sep=1.5pt, text=black] {Đúng: Write} (WT.west);
+        \draw[->, linkcol] (D3.south) |- node[pos=0.72, above, inner sep=1.5pt, text=black] {Sai} (ST.west);
+    \end{tikzpicture}
+    \caption{Sơ đồ hoạt động tại trạng thái \texttt{STATE\_IDLE}.}
+    \label{fig:state_idle}
+\end{figure}
+
+\subsubsection{\texttt{STATE\_MISS\_WAIT}}
+
+Giữ \texttt{ram\_read = 1}, chờ \texttt{ram\_ready}. Khi RAM hoàn tất thì ghi Line vào Way được chọn, cập nhật tag/valid, trả word yêu cầu và quay về \texttt{STATE\_IDLE}.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \tikzset{sig/.append style={draw=black,fill=datayellow}, mem/.append style={draw=black,fill=datayellow}, proc/.append style={draw=black,fill=processblue}, dec/.append style={draw=black,fill=processblue}, note/.append style={draw=black,fill=datayellow}}
+        % 1. Hàng trên (y = 4.80): Chờ ram_ready và hoàn tất quay về STATE_IDLE
+        \node[proc] (CMD) at (1.10,4.80) {vào \texttt{STATE\_MISS\_WAIT}:\\giữ \texttt{ram\_read = 1}\\\texttt{ram\_address =}\\\texttt{\{addr\_tag, index\}}};
+        \node[dec]  (W)   at (5.00,4.80) {\texttt{ram\_ready = 1?}};
+        \node[sig]  (FIN) at (10,4.80) {\texttt{ready = 1}, \texttt{sel\_refill = 1}\\bypass word từ RAM ra \texttt{data\_out}\\\texttt{state} $\leftarrow$ \texttt{STATE\_IDLE}};
+
+        \draw[->, linkcol] (CMD.east) -- (W.west);
+        \draw[->, linkcol] (W.north) -- ++(0,0.65) -| node[pos=0.25, above, inner sep=2pt, text=black] {Sai} (CMD.north);
+        \draw[->, linkcol] (W.east)  -- node[above, inner sep=2pt, text=black] {Đúng} (FIN.west);
+
+        % 2. Hàng giữa (y = 1.75): Kiểm tra is_conflict và nạp Line vào Cache
+        \node[sig] (VB)  at (1.10,1.75) {\texttt{valid\_bank[3:0]}};
+        \node[dec, aspect=2.2] (CW) at (5.00,1.75) {\texttt{is\_conflict?}\\(\texttt{valid\_bank} toàn 1)};
+        \node[sig] (VIC) at (5.00,-0.15) {\texttt{victim[1:0]}};
+
+        \draw[->, linkcol] (W.south)   -- node[right, inner sep=2pt, text=black] {Đúng} (CW.north);
+        \draw[->, linkcol] (VB.east)   -- (CW.west);
+        \draw[->, linkcol] (VIC.north) -- (CW.south);
+
+        \node[proc, minimum height=2.50cm] (RC) at (12.80,1.75) {\texttt{refill\_we = 1}, \texttt{posedge clk}:\\\texttt{tag} $\leftarrow$ \texttt{addr\_tag}, \texttt{valid} $\leftarrow 1$\\\texttt{data} $\leftarrow$ \texttt{ram\_data}\\(Set \texttt{index}, Way \texttt{refill\_way})};
+
+        \draw[->, linkcol] (CW.north east) |-
+        node[pos=0.77, above, align=center, inner sep=2pt, text=black] {Sai: Cold Miss $\rightarrow$\\\texttt{refill\_way = cold\_way}\\(Way trống đầu tiên $0 \rightarrow 3$)}
+        ([yshift=0.70cm]RC.west);
+
+        \draw[->, linkcol] (CW.south east) |-
+        node[pos=0.77, below, align=center, inner sep=2pt, text=black] {Đúng: Conflict Miss $\rightarrow$\\\texttt{refill\_way = victim},\\\texttt{step\_prng = 1}}
+        ([yshift=-0.70cm]RC.west);
+    \end{tikzpicture}
+    \caption{Sơ đồ hoạt động tại trạng thái \texttt{STATE\_MISS\_WAIT}.}
+    \label{fig:state_miss_wait}
+\end{figure}
+
+\subsubsection{\texttt{STATE\_WT\_WRITE}}
+
+Giữ \texttt{ram\_write = 1}, gửi địa chỉ và dữ liệu word xuống RAM, chờ \texttt{ram\_ready}, báo \texttt{ready} và quay về \texttt{STATE\_IDLE}.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick, >={Latex[length=1.8mm, width=1.4mm]}, font=\scriptsize]
+        \tikzset{sig/.append style={draw=black,fill=datayellow}, mem/.append style={draw=black,fill=datayellow}, proc/.append style={draw=black,fill=processblue}, dec/.append style={draw=black,fill=processblue}, note/.append style={draw=black,fill=datayellow}}
+        \node[note] (NOTE) at (1.7,1.50) {Write Hit: Cache ghi qua\\\texttt{way\_we} ở chu kỳ request\\Write Miss: không đổi\\(No-Write-Allocate)};
+        \node[proc] (CMD)  at (6.0,1.50) {vào \texttt{STATE\_WT\_WRITE}:\\giữ \texttt{ram\_write = 1}\\\texttt{ram\_waddr = address}\\\texttt{ram\_wdata = write\_data}};
+        \node[dec]  (W)    at (10.0,1.50) {\texttt{ram\_ready = 1?}};
+        \node[sig]  (FIN)  at (14.10,1.50) {\texttt{ready = 1}\\\texttt{state} $\leftarrow$ \texttt{STATE\_IDLE}};
+
+        \draw[->, dashblue, text=black, densely dashed] (NOTE.east) -- (CMD.west);
+        \draw[->, linkcol] (CMD.east) -- (W.west);
+        \draw[->, linkcol] (W.north) -- ++(0,0.62) -| node[pos=0.25, above, inner sep=1.5pt, text=black] {Sai} (CMD.north);
+        \draw[->, linkcol] (W.east)  -- node[above, inner sep=1.5pt, text=black] {Đúng} (FIN.west);
+    \end{tikzpicture}
+    \caption{Sơ đồ hoạt động tại trạng thái \texttt{STATE\_WT\_WRITE}.}
+    \label{fig:state_wt_write}
+\end{figure}
+
+\subsubsection{Bảng chuyển đổi trạng thái}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{l l l}
+        \toprule
+        \rowcolor{headerblue} \textbf{Trạng thái hiện tại} & \textbf{Điều kiện}      & \textbf{Trạng thái tiếp theo} \\
+        \midrule
+        \texttt{STATE\_IDLE}                               & Read Hit                & \texttt{STATE\_IDLE}          \\
+        \texttt{STATE\_IDLE}                               & Read Miss               & \texttt{STATE\_MISS\_WAIT}    \\
+        \texttt{STATE\_IDLE}                               & Write Request           & \texttt{STATE\_WT\_WRITE}     \\
+        \texttt{STATE\_MISS\_WAIT}                         & \texttt{ram\_ready = 0} & \texttt{STATE\_MISS\_WAIT}    \\
+        \texttt{STATE\_MISS\_WAIT}                         & \texttt{ram\_ready = 1} & \texttt{STATE\_IDLE}          \\
+        \texttt{STATE\_WT\_WRITE}                          & \texttt{ram\_ready = 0} & \texttt{STATE\_WT\_WRITE}     \\
+        \texttt{STATE\_WT\_WRITE}                          & \texttt{ram\_ready = 1} & \texttt{STATE\_IDLE}          \\
+        \bottomrule
+    \end{tabular}
+    \caption{Chuyển đổi trạng thái của Cache Controller.}
+    \label{tab:fsm_transitions}
+\end{table}
+
+\subsection{Module thống kê \texttt{stats\_counter}}
+
+Module \texttt{stats\_counter} có nhiệm vụ ghi nhận các thống kê truy cập của D-Cache tại cạnh lên của \texttt{clk}. Module không tham gia vào đường dữ liệu hoặc điều khiển FSM, các bộ đếm chỉ phục vụ theo dõi và đánh giá hiệu năng.
+
+Các đầu ra chính gồm:
+\begin{itemize}
+    \item \texttt{cnt\_read}: số yêu cầu đọc được tiếp nhận;
+    \item \texttt{cnt\_write}: số yêu cầu ghi được tiếp nhận;
+    \item \texttt{cnt\_hit}: số lần Cache Hit;
+    \item \texttt{cnt\_miss}: số lần Cache Miss.
+\end{itemize}
+
+Các bộ đếm được xóa khi \texttt{rst\_n = 0} và có thể bão hòa tại giá trị \texttt{11'h7FF} để tránh tràn. Từ \texttt{cnt\_hit} và \texttt{cnt\_miss}, có thể tính Hit Rate, Miss Rate và AMAT trong phần phân tích kết quả.
+
+Với cấu hình này, RAM có độ trễ 10 chu kỳ. Một lần Read Miss còn cần 1 chu kỳ để chuyển vào trạng thái chờ, vì vậy Miss Penalty thực tế là 11 chu kỳ.
+
+\end{document}
+
+\newpage
+
+\section*{Tài liệu tham khảo}
+
+
+

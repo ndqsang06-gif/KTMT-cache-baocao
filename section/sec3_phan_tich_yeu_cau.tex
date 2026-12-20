@@ -1,97 +1,160 @@
 % !TeX root = ../main.tex
 \section{Nguyên lý hoạt động của bộ nhớ Cache}
 
-\subsection{Cache Hit và Cache Miss}
+\subsection{Các khái niệm cơ bản}
 
-Nếu một way trong set được chọn có Valid bằng 1 và Tag khớp, truy cập đó là Cache Hit. Nếu cả bốn way đều không thỏa mãn, truy cập là Cache Miss. Một lần ghi trúng vẫn có thể phải chờ RAM, tùy vào chính sách ghi \cite{s1}.
+Khi bộ xử lý yêu cầu truy cập một địa chỉ bộ nhớ, bộ điều khiển Cache sẽ kiểm tra xem khối dữ liệu chứa địa chỉ đó đã nằm trong Cache hay chưa:
 
-\begin{table}[htbp]
-\caption{Các loại Cache Miss.}
-\compactspacing\centering\sffamily\footnotesize
-\reporttablewidth{2}
-\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.36\tabspace}>{\raggedright\arraybackslash}p{0.64\tabspace}}\reporttabletop
-\textbf{Loại trượt} & \textbf{Nguyên nhân} \\\reporttablemid
-Bắt buộc & Khối được truy cập lần đầu khi Cache còn trống. \\\addlinespace[2pt]
-Dung lượng & Tập dữ liệu đang sử dụng vượt quá sức chứa của Cache. \\\addlinespace[2pt]
-Xung đột & Nhiều khối tranh chỗ trong cùng một set. \\\addlinespace[2pt]
-Nhất quán & Bản sao bị vô hiệu hóa do tác nhân khác ghi vào vùng nhớ dùng chung. Trường hợp này nằm ngoài mô hình đơn nhân của nhóm. \\\addlinespace[2pt]
-\bottomrule\end{tabular}
-\end{table}
+\begin{itemize}
+    \item \textbf{Cache Hit:} Xảy ra khi dữ liệu được tìm thấy trong Cache; word yêu cầu sẽ được cung cấp trực tiếp cho bộ xử lý với độ trễ thấp mà không cần truy xuất xuống mức bộ nhớ thấp hơn.
+    \item \textbf{Cache Miss:} Xảy ra khi block chứa địa chỉ cần truy cập không có trong Cache; hệ thống phải truy cập mức bộ nhớ thấp hơn để hoàn tất yêu cầu đọc hoặc ghi.
+\end{itemize}
 
-Xét một chuỗi gồm năm khối khác nhau cùng ánh xạ vào set 2. Trong lần đi qua đầu tiên, cả năm khối đều được đọc lần đầu nên các lần trượt đều là bắt buộc. Khi nạp khối thứ năm, phần cứng vẫn phải thay một trong bốn dòng đã có. Nếu sau đó CPU đọc lại khối vừa bị loại, lần trượt này mới cho thấy tác động của xung đột.
+Cache Miss có bốn loại chính:
 
-Như vậy, tín hiệu báo set đầy cho biết phần cứng phải chọn dòng thay thế. Muốn phân loại nguyên nhân của một lần trượt, ta còn phải xét lịch sử truy cập. Riêng hai bộ đếm hit và miss không cho biết từng loại trượt xảy ra bao nhiêu lần.
+\begin{itemize}
+    \item \textbf{Compulsory Miss:} truy cập block lần đầu, trước khi block được nạp vào Cache.
+    \item \textbf{Capacity Miss:} tập dữ liệu cần dùng vượt quá dung lượng Cache.
+    \item \textbf{Conflict Miss:} các block tranh cùng một line hoặc Set do cách lưu trữ.
+    \item \textbf{Coherence Miss:} xảy ra khi một tác nhân khác ghi vào cùng vùng nhớ, khiến bản sao dữ liệu trong Cache bị vô hiệu hóa. (Xảy ra trong các hệ thống đa nhân hoặc đa bộ xử lý dùng chung bus, khi nhiều bộ xử lý có Cache cục bộ riêng.)
+\end{itemize}
 
-\subsection{Thao tác đọc}
+\subsection{Quy trình thao tác đọc}
 
-\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=1cm]
-\item \textbf{Gửi yêu cầu.} CPU đặt địa chỉ cần đọc lên \texttt{address}, bật \texttt{read\_\allowbreak{}enable} và giữ \texttt{write\_\allowbreak{}enable} ở mức 0. Địa chỉ được giữ ổn định cho đến khi yêu cầu hoàn tất.
-\item \textbf{Tách địa chỉ.} D-Cache tách Tag để nhận diện khối, Index để chọn set và Offset để xác định word trong dòng.
-\item \textbf{Tra cứu.} Cache đọc đồng thời Tag và Valid của bốn way trong set. Một way trúng khi Valid bằng 1 và Tag khớp. Nếu không có way nào thỏa mãn, yêu cầu đọc bị trượt.
-\item \textbf{Xử lý và trả dữ liệu.} Nếu trúng, Cache chọn word từ way trúng, đưa lên \texttt{data\_\allowbreak{}out} và bật \texttt{ready}. Nếu trượt, D-Cache yêu cầu RAM đọc cả khối. Khi \texttt{ram\_\allowbreak{}ready} được bật, Cache nạp khối vào way trống hoặc thay một way khi set đầy, cập nhật Tag và Valid, đồng thời chuyển word yêu cầu cho CPU và báo \texttt{ready}.
+Khi bộ xử lý yêu cầu đọc dữ liệu, Cache sẽ trả về word đọc được. Quy trình gồm năm bước:
+
+\begin{enumerate}[label=\textcolor{HeaderFooterBlue}{\textbf{B\arabic*:}},leftmargin=3em]
+    \item \textbf{Bộ xử lý phát địa chỉ đọc:} Bộ xử lý gửi địa chỉ cần truy xuất đến Cache. Đối với lệnh, địa chỉ được cấp từ bộ đếm chương trình; đối với dữ liệu, địa chỉ được đưa ra từ khối ALU.
+    \item \textbf{Tách địa chỉ:} Bộ điều khiển phân tách địa chỉ thành Tag, Index và Offset.
+    \item \textbf{Tra cứu và so sánh Tag:} Giá trị Index được dùng để chọn Cache Line (hoặc tập Cache Line) cần kiểm tra. Hệ thống tiến hành so sánh trường Tag của địa chỉ yêu cầu với Tag đang lưu trong các Cache Line được chọn, đồng thời kiểm tra trạng thái của Valid bit.
+    \item \textbf{Xử lý:}
+    \begin{itemize}[beginpenalty=10000]
+        \item \textbf{Cache Hit:} Nếu Tag khớp và Valid bit bằng 1, Offset chọn word cần đọc trong Cache Line để trả cho bộ xử lý.
+        \item \textbf{Cache Miss:} Cache nạp block chứa địa chỉ từ mức dưới, chọn Cache Line để thay thế nếu cần, rồi cập nhật Tag và Valid bit. Sau đó, Offset chọn word cần đọc để trả cho bộ xử lý.
+    \end{itemize}
 \end{enumerate}
 
-\begin{figure}[htbp]
-\caption{Xử lý thao tác đọc.}
+\begingroup
+\tikzset{
+    cache step/.style={draw=portblue,fill=headerblue!55,minimum width=4cm,
+        minimum height=.8cm,inner sep=4pt,align=center},
+    cache end/.style={draw=HeaderFooterBlue,fill=HeaderFooterBlue,text=white,
+        rounded corners=5pt,minimum height=.7cm,inner xsep=6pt},
+    cache test/.style={cache step,draw=HeaderFooterBlue,fill=portblue!18,minimum width=4.2cm},
+    cache miss/.style={cache step,draw=rose,fill=rose!8},
+    cache arrow/.style={-{Latex[length=2.3mm]},draw=portblue},
+    miss arrow/.style={cache arrow,draw=rose}
+}
+
+\begin{figure}[H]
+\caption{Quy trình xử lý thao tác đọc.}\label{fig:cache-read}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-4.png}
-\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\begin{tikzpicture}[font=\sffamily\small,line width=.75pt]
+    \node[cache end] (start) at (0,0) {BẮT ĐẦU};
+    \node[cache step] (input) at (0,-1.3) {Nhận địa chỉ};
+    \node[cache step] (split) at (0,-2.6) {Tách Tag / Index / Offset};
+    \node[cache step] (lookup) at (0,-3.9) {Chọn Cache Line/Set bằng Index};
+    \node[cache test] (test) at (0,-5.2) {Tag khớp\\và Valid = 1?};
+    \draw[cache arrow] (start) -- (input);
+    \draw[cache arrow] (input) -- (split);
+    \draw[cache arrow] (split) -- (lookup);
+    \draw[cache arrow] (lookup) -- (test);
+    \node[cache miss] (ram) at (7,-5.2) {Truy cập bộ nhớ chính\\lấy block chứa địa chỉ};
+    \node[cache miss] (select) at (7,-6.95) {Chọn Line đích\\(thay thế nếu cần)};
+    \node[cache miss] (load) at (7,-8.7) {Nạp block vào Line;\\ghi Tag, Valid = 1};
+    \node[cache step] (reply) at (0,-8.7) {Dùng Offset chọn từ\\và trả cho bộ xử lý};
+    \node[cache end] (finish) at (0,-10.15) {KẾT THÚC};
+    \draw[miss arrow] (test) -- node[above,text=rose!85!black] {Miss} (ram);
+    \draw[miss arrow] (ram) -- (select);
+    \draw[miss arrow] (select) -- (load);
+    \draw[miss arrow] (load) -- (reply);
+    \draw[cache arrow] (test) -- node[left,text=portblue] {Hit} (reply);
+    \draw[cache arrow] (reply) -- (finish);
+\end{tikzpicture}
 \end{figure}
 
-Điểm dễ bỏ sót là lần đọc gây trượt cũng phải nhận được kết quả đúng. Nếu chỉ kiểm tra lần đọc lại, một lỗi trên đường chuyển dữ liệu trực tiếp từ RAM về CPU có thể bị che khuất vì lúc đó mảng dữ liệu đã được cập nhật.
+\subsection{Quy trình thao tác ghi}
 
-\subsection{Thao tác ghi}
+Tương tự thao tác đọc, khi bộ xử lý yêu cầu ghi dữ liệu, Cache thực hiện ba bước tra cứu chung, sau đó xử lý theo một trong hai nhánh Write Hit hoặc Write Miss:
 
-\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=1cm]
-\item \textbf{Gửi yêu cầu.} CPU đặt địa chỉ chẵn lên \texttt{address}, đưa word cần ghi lên \texttt{write\_\allowbreak{}data}, bật \texttt{write\_\allowbreak{}enable} và giữ \texttt{read\_\allowbreak{}enable} ở mức 0.
-\item \textbf{Tách địa chỉ.} Tag nhận diện khối, Index chọn set. Ba bit Word Offset xác định word cần sửa, còn bit thấp nhất bằng 0.
-\item \textbf{Tra cứu.} D-Cache kiểm tra Valid và so sánh Tag ở bốn way. Vector \texttt{hit} xác định way được phép ghi. Mạch giải mã Offset tạo mặt nạ chọn duy nhất một word.
-\item \textbf{Xử lý và xác nhận.} Nếu ghi trúng, Cache sửa word đã chọn và chuyển cùng địa chỉ, dữ liệu xuống RAM theo Write-Through. Nếu ghi trượt, Cache chỉ gửi yêu cầu xuống RAM và giữ nguyên các dòng theo No-Write-Allocate. Trong cả hai nhánh, bộ điều khiển giữ \texttt{ram\_\allowbreak{}write} đến khi \texttt{ram\_\allowbreak{}ready} được bật rồi báo \texttt{ready} cho CPU.
+\begin{enumerate}[label=\textcolor{HeaderFooterBlue}{\textbf{B\arabic*:}},leftmargin=3em]
+    \item \textbf{Bộ xử lý phát yêu cầu ghi:} Bộ xử lý gửi địa chỉ và dữ liệu cần ghi đến Cache.
+    \item \textbf{Tách địa chỉ:} Bộ điều khiển phân tách địa chỉ thành Tag, Index và Offset.
+    \item \textbf{Tra cứu và so sánh Tag:} Index chọn Cache Line hoặc Set cần kiểm tra. Bộ điều khiển so sánh Tag và kiểm tra Valid bit để xác định Write Hit hay Write Miss.
+    \item \textbf{Xử lý} (theo các chính sách ghi đã chọn):
+    \begin{itemize}[beginpenalty=10000]
+        \item \textbf{Write Hit:} Offset xác định vị trí cần ghi trong Cache Line. Cache cập nhật dữ liệu và xử lý việc ghi xuống mức dưới.
+        \item \textbf{Write Miss:} Cache nạp block chứa địa chỉ từ mức dưới rồi ghi, hoặc ghi thẳng trực tiếp từ bộ nhớ cấp dưới.
+    \end{itemize}
 \end{enumerate}
 
-\begin{figure}[htbp]
-\caption{Xử lý thao tác ghi theo chính sách của nhóm.}
+\begin{figure}[H]
+\caption{Quy trình xử lý thao tác ghi.}\label{fig:cache-write}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-5.png}
-\sourcecredit{Bài thuyết trình của Nhóm 16~\cite{s8}.}
+\begin{tikzpicture}[font=\sffamily\small,line width=.75pt]
+    \node[cache end] (start) at (0,0) {BẮT ĐẦU};
+    \node[cache step] (input) at (0,-1.3) {Nhận địa chỉ\\và dữ liệu cần ghi};
+    \node[cache step] (split) at (0,-2.6) {Tách Tag / Index / Offset};
+    \node[cache step] (lookup) at (0,-3.9) {Chọn Cache Line/Set bằng Index};
+    \node[cache test] (test) at (0,-5.2) {Tag khớp\\và Valid = 1?};
+    \draw[cache arrow] (start) -- (input);
+    \draw[cache arrow] (input) -- (split);
+    \draw[cache arrow] (split) -- (lookup);
+    \draw[cache arrow] (lookup) -- (test);
+    \node[cache step] (hit) at (0,-7.4) {Dùng Offset ghi dữ liệu\\theo chính sách ghi đã chọn};
+    \node[cache miss] (miss) at (7,-7.4) {Nạp block nếu cần;\\ghi theo chính sách ghi đã chọn};
+    \node[cache end] (finish) at (3.5,-9.5) {KẾT THÚC};
+    \draw[cache arrow] (test) -- node[left,text=portblue] {Hit} (hit);
+    \draw[miss arrow] (test.east) -- node[above,text=rose!85!black] {Miss} (7,-5.2) -- (miss);
+    \draw[cache arrow] (hit) |- (finish.west);
+    \draw[miss arrow] (miss) |- (finish.east);
+\end{tikzpicture}
 \end{figure}
 
-Ví dụ, CPU ghi vào word thứ tư của một dòng đang hợp lệ. D-Cache phải giữ nguyên bảy word khác. Nếu thay cả dòng bằng dữ liệu của một lần ghi 16 bit, lần đọc lại word đích có thể vẫn đúng nhưng dữ liệu xung quanh đã bị hỏng. Vì vậy, trong phần kiểm thử nhóm đọc lại cả hai word liền kề.
+\endgroup
 
-Nếu có hàng đợi ghi, CPU có thể tiếp tục sau khi hàng đợi nhận yêu cầu. Bộ điều khiển khi ấy phải xử lý thêm hai trường hợp. Khi hàng đợi đầy, CPU phải chờ chỗ trống. Khi CPU đọc một địa chỉ đang chờ ghi, hệ thống phải chuyển tiếp giá trị mới hoặc chờ ghi xong để tránh đọc giá trị cũ. Với mô hình hiện tại, giao dịch ghi kết thúc khi RAM báo hoàn tất \cite{s1}.
+Để hỗ trợ thao tác ghi xuống bộ nhớ chính, hệ thống có thể sử dụng \textbf{write buffer} (bộ đệm ghi). Đây là hàng đợi phần cứng lưu tạm địa chỉ và dữ liệu cần ghi, cho phép bộ xử lý tiếp tục thực thi trong khi yêu cầu ghi được xử lý. Nếu bộ đệm đầy, bộ xử lý phải chờ đến khi có chỗ trống.
 
 \subsection{Đánh giá hiệu năng}
 
-Với cùng một tập truy cập, tỷ lệ trúng và trượt được tính bằng:
+\subsubsection{Các đại lượng cơ bản dùng để định lượng hiệu năng Cache}
 
-\[\mathrm{Hit\ Rate}=\frac{N_{hit}}{N_{hit}+N_{miss}},\qquad
-\mathrm{Miss\ Rate}=\frac{N_{miss}}{N_{hit}+N_{miss}}.\]
+\begin{itemize}
+    \item \textbf{Hit rate:} số lần truy cập tìm thấy khối cần dùng trong Cache chia cho tổng số lần truy cập.
+    \item \textbf{Miss rate:} số lần truy cập không tìm thấy khối cần dùng trong Cache chia cho tổng số lần truy cập. Với cùng một tập truy cập:
+    $$\text{Miss rate} = 1 - \text{Hit rate}$$
+    \item \textbf{Hit time:} thời gian từ khi Cache nhận yêu cầu đến khi hoàn tất một truy cập trúng, bao gồm tra cứu Tag, kiểm tra Valid bit và truy cập dữ liệu.
+    \item \textbf{Miss penalty:} thời gian phát sinh thêm so với hit time để lấy khối từ bộ nhớ mức dưới và hoàn tất yêu cầu; có thể gồm cả thời gian ghi trả dòng bị thay thế nếu dòng đó đã được sửa đổi.
+\end{itemize}
 
-Hit Time là thời gian hoàn tất một truy cập trúng. Miss Penalty là phần thời gian tăng thêm khi trượt, so với truy cập trúng. Thời gian truy cập trung bình được biểu diễn bằng AMAT \cite{s1}, \cite{s2}:
+Hit rate và miss rate là các tỷ lệ không có đơn vị; hit time và miss penalty được đo bằng đơn vị thời gian hoặc số chu kỳ xung nhịp.
 
-\[\mathrm{AMAT}=\mathrm{Hit\ Time}+\mathrm{Miss\ Rate}\times\mathrm{Miss\ Penalty}.\]
+\subsubsection{Thời gian truy cập trung bình (AMAT)}
 
-Khi dùng công thức, nhóm thống nhất đơn vị là chu kỳ clock và dùng tỷ lệ trượt ở dạng số thập phân. Ví dụ, 1,6\% tương ứng 0,016. Trong phần kết quả, công thức được áp dụng cho các benchmark chỉ đọc, không lấy tỷ lệ hit/miss hỗn hợp đọc và ghi để suy ra trực tiếp thời gian trung bình.
+Ba đại lượng trên được kết hợp trong chỉ số \textbf{thời gian truy cập trung bình} (Average Memory Access Time -- AMAT), dùng để đánh giá tổng hợp hiệu năng của hệ thống phân cấp bộ nhớ khi tính đến cả các lần Cache Hit và Cache Miss:
 
-\begin{table}[htbp]
-\caption{Các hướng cải thiện hiệu năng Cache và đánh đổi đi kèm.}
-\compactspacing\centering\sffamily\footnotesize
+$$\text{AMAT} = \text{Hit time} + \text{Miss rate} \times \text{Miss penalty}.$$
+
+Do Cache càng gần bộ xử lý thường được thiết kế với dung lượng càng nhỏ và tốc độ càng cao, hit time luôn nhỏ hơn rất nhiều so với miss penalty. Điều này cho thấy ngay cả miss rate tăng ít cũng có thể làm AMAT tăng rất nhiều. Vì vậy, cần đánh giá đồng thời hit time, miss rate và miss penalty; giảm một thành phần chưa chắc có lợi nếu thành phần khác tăng mạnh hơn.
+
+\subsubsection{Các hướng cải thiện hiệu năng}
+
+Có ba hướng giảm AMAT: giảm thời gian truy cập khi trúng, tỷ lệ trượt hoặc thời gian phạt khi trượt. Bảng~\ref{tab:cache-tradeoffs} tóm tắt các biện pháp và đánh đổi chính.
+
+\begin{table}[H]
+\caption{Các hướng cải thiện hiệu năng Cache và đánh đổi đi kèm}\label{tab:cache-tradeoffs}
+\compactspacing\centering\sffamily\small
 \reporttablewidth{3}
-\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}>{\raggedright\arraybackslash}p{0.38\tabspace}}\reporttabletop
-\textbf{Mục tiêu} & \textbf{Biện pháp} & \textbf{Điểm cần cân nhắc} \\\reporttablemid
-Giảm tỷ lệ trượt & Tăng số way hoặc dung lượng & Tăng số bộ so sánh hoặc diện tích lưu trữ \\\addlinespace[2pt]
-Giảm thời gian phạt & Ưu tiên truyền word cần đọc trước & Phải theo dõi phần còn lại của khối \\\addlinespace[2pt]
-Giảm thời gian trúng & Giảm kích thước và số way ở L1 & Có thể tăng số lần trượt do xung đột \\\addlinespace[2pt]
+\renewcommand{\arraystretch}{1.22}
+\begin{tabular}{>{\raggedright\arraybackslash}p{.24\tabspace}>{\raggedright\arraybackslash}p{.38\tabspace}>{\raggedright\arraybackslash}p{.38\tabspace}}\reporttabletop
+\textbf{Mục tiêu} & \textbf{Biện pháp} & \textbf{Đánh đổi} \\\reporttablemid
+Giảm miss rate & Chọn kích thước block phù hợp với tính cục bộ không gian. & Block quá lớn có thể tăng tỷ lệ trượt và thời gian nạp. \\\addlinespace[2pt]
+& Tăng dung lượng Cache. & Tăng diện tích; có thể tăng hit time. \\\addlinespace[2pt]
+& Tăng độ liên kết. & Thêm mạch so sánh; có thể tăng hit time và điện năng. \\\addlinespace[5pt]
+Giảm thời gian phạt khi trượt L1 & Truyền từ được yêu cầu trước và cho bộ xử lý tiếp tục khi từ đó đến. & Tăng độ phức tạp điều khiển; vẫn phải nạp phần còn lại của khối. \\\addlinespace[2pt]
+& Thêm L2/L3. & Tăng chi phí phần cứng; trượt tiếp có thể chịu thêm độ trễ tra cứu. \\\addlinespace[5pt]
+Giảm thời gian truy cập khi trúng ở L1 & Thiết kế L1 nhỏ và có độ liên kết thấp. & Có thể tăng trượt do thiếu dung lượng hoặc xung đột. \\
 \bottomrule\end{tabular}
 \end{table}
 
-\clearpage
-\subsubsection{Ảnh hưởng của thời gian phạt}
-
-Với 1000 lần đọc, giả sử có thêm 10 lần trượt thay cho 10 lần trúng. Mỗi lần trượt phát sinh 11 chu kỳ, nên tổng thời gian tăng 110 chu kỳ. Tỷ lệ trượt chỉ tăng một điểm phần trăm nhưng thời gian trung bình tăng 0,11 chu kỳ cho mỗi lần đọc. Đây là ví dụ tính theo cấu hình của nhóm để thấy ảnh hưởng của Miss Penalty.
-
-\subsubsection{Đánh đổi khi thay đổi kích thước khối}
-
-Giả sử giữ dung lượng dữ liệu ở 256 B và tăng kích thước khối từ 16 B lên 32 B. Số dòng sẽ giảm từ 16 xuống 8. Khi duyệt mảng tuần tự, một lần nạp có thể phục vụ nhiều word liên tiếp hơn. Nếu chương trình chỉ sử dụng một word ở mỗi khối, phần dữ liệu nạp thêm ít có tác dụng và số vị trí để lưu những khối khác lại giảm.
-
-Một cách khác là bổ sung L2 để một số lần trượt tại L1 được xử lý trước khi phải truy cập RAM. Khi đó cần biết thêm độ trễ và tỷ lệ trượt của L2 mới tính được AMAT. Các phương án này dùng để phân tích lựa chọn thiết kế. Số liệu ở phần 6 được đo với một cấp Cache và kích thước khối 16 B.
+Do đó, khi lựa chọn biện pháp cải thiện hiệu năng Cache, cần cân nhắc các ràng buộc phần cứng về diện tích và điện năng, đồng thời đánh giá tác động lên AMAT với các mẫu truy cập bộ nhớ dự kiến.
