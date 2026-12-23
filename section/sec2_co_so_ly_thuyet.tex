@@ -23,19 +23,19 @@ Phân cấp bộ nhớ kết hợp giữa các mức nhỏ, nhanh và có chi ph
 \compactspacing\centering
 \resizebox{!}{.34\textheight}{%
 \begin{tikzpicture}[
-    font=\sffamily\small, text=HeaderFooterBlue, line width=.7pt,
+    font=\sffamily\normalsize, text=HeaderFooterBlue, line width=.7pt,
     level/.style={draw=portblue,fill=headerblue,minimum width=6.6cm,minimum height=.64cm},
     part/.style={draw=portblue,fill=white,minimum width=2.08cm,minimum height=.57cm,inner sep=2pt},
     link/.style={Latex-Latex,draw=portblue}
 ]
     \draw[portblue,fill=headerblue] (-3.3,0) rectangle (3.3,-2.08);
-    \node[font=\sffamily\bfseries] at (0,-.36) {CPU Core};
+    \node[font=\sffamily\bfseries\large] at (0,-.36) {CPU Core};
     \node[part] at (-1.46,-.96) {ALU};
     \node[part] at (1.46,-.96) {CU};
     \node[part,minimum width=4.28cm] at (0,-1.65) {Registers};
 
     \draw[rose,fill=rose!8] (-3.3,-2.75) rectangle (3.3,-4.1);
-    \node[font=\sffamily\bfseries,text=rose!80!black] at (0,-3.11) {L1 Cache};
+    \node[font=\sffamily\bfseries\large,text=rose!80!black] at (0,-3.11) {L1 Cache};
     \node[part,draw=rose] at (-1.46,-3.65) {I-Cache};
     \node[part,draw=rose] at (1.46,-3.65) {D-Cache};
 
@@ -65,7 +65,7 @@ Giả sử mỗi block gồm $K$ word. Cấu trúc của một Cache Line đư�
 \begin{figure}[H]
 \caption{Cấu trúc Cache Line.}\label{fig:line-fields}
 \compactspacing\centering
-\begin{tikzpicture}[font=\sffamily\small,align=center,draw=portblue,line width=.7pt]
+\begin{tikzpicture}[x=1.06cm,font=\sffamily\normalsize,align=center,draw=portblue,line width=.7pt]
     \fill[portblue!18] (0,0) rectangle (3.6,1);
     \fill[headerblue] (3.6,0) rectangle (5.7,1);
     \fill[headerblue!45] (5.7,0) rectangle (12.4,1);
@@ -92,7 +92,7 @@ Giả sử mỗi block gồm $K$ word. Cấu trúc của một Cache Line đư�
 \begin{figure}[H]
 \caption{Phân tách địa chỉ từ CPU khi truy cập Cache.}\label{fig:cpu-address}
 \compactspacing\centering
-\begin{tikzpicture}[font=\sffamily\small,draw=portblue,line width=.7pt]
+\begin{tikzpicture}[x=1.06cm,font=\sffamily\normalsize,draw=portblue,line width=.7pt]
     \fill[portblue!18] (0,0) rectangle (7.35,.65);
     \fill[headerblue] (7.35,0) rectangle (10.05,.65);
     \fill[headerblue!45] (10.05,0) rectangle (12.4,.65);

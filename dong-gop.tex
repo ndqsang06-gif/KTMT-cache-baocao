@@ -1,19 +1,23 @@
 \phantomsection\addcontentsline{toc}{section}{Tóm tắt đóng góp của các thành viên}
 \section*{Tóm tắt đóng góp của các thành viên}
 \renewcommand{\thetable}{M.\arabic{table}}
-Năm thành viên đóng góp ngang nhau, xếp theo thứ tự phần phụ trách.
 
 \begin{table}[htbp]
-\caption{Phân công và chấm điểm hoàn thành.}
+% \captionsetup{justification=centering}
+\caption{Xếp hạng thành viên theo mức độ đóng góp từ cao đến thấp.}
 \compactspacing\centering\sffamily\small
 \reporttablewidth{4}
-\renewcommand{\arraystretch}{1.22}\begin{tabular}{>{\raggedright\arraybackslash}p{0.225\tabspace}>{\raggedright\arraybackslash}p{0.155\tabspace}>{\raggedright\arraybackslash}p{0.46\tabspace}>{\raggedright\arraybackslash}p{0.16\tabspace}}\reporttabletop
-\textbf{Thành viên} & \textbf{MSSV} & \textbf{Nhiệm vụ} & \textbf{Điểm hoàn thành} \\\reporttablemid
-Nguyễn Đậu Quang Sáng & 202418978 & Phần 1 và 2. Giới thiệu và kiến trúc của bộ nhớ Cache & \ldots{} / 10 \\\addlinespace[2pt]
-Lưu Nguyễn Thiện Nhân & 202418957 & Phần 3. Nguyên lý hoạt động của bộ nhớ Cache & \ldots{} / 10 \\\addlinespace[2pt]
-Đặng Tiến Bách & 202418846 & Phần 4. Các phương án thiết kế Cache & \ldots{} / 10 \\\addlinespace[2pt]
-Đỗ Trung Hiếu & 202418899 & Phần 5. Thiết kế D-Cache bằng Verilog & \ldots{} / 10 \\\addlinespace[2pt]
-Phạm Lê Hồng Anh & 202418842 & Phần 6. Mô phỏng và kiểm thử & \ldots{} / 10 \\\addlinespace[2pt]
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.32\tabspace}
+                >{\centering\arraybackslash}p{0.17\tabspace}
+                >{\centering\arraybackslash}p{0.25\tabspace}
+                >{\centering\arraybackslash}p{0.26\tabspace}}\reporttabletop
+\textbf{Thành viên} & \textbf{MSSV} & \textbf{Mức độ đóng góp} & \textbf{Ký xác nhận} \\\reporttablemid
+Nguyễn Đậu Quang Sáng & 202418978 & 5 & \\\addlinespace[16pt]
+Lưu Nguyễn Thiện Nhân & 202418957 & 1 & \\\addlinespace[16pt]
+Đặng Tiến Bách & 202418846 & 3 & \\\addlinespace[16pt]
+Đỗ Trung Hiếu & 202418899 & 2 & \\\addlinespace[16pt]
+Phạm Lê Hồng Anh & 202418842 & 4 & \\\addlinespace[8pt]
 \bottomrule\end{tabular}
 \end{table}
 
@@ -51,7 +55,7 @@ Phạm Lê Hồng Anh & 202418842 & Phần 6. Mô phỏng và kiểm thử & \ld
 \item Giải thích lựa chọn Cache 4 way và cách chọn dòng thay thế bằng Xorshift32 khi set đầy.
 \end{itemize}
 
-\tenTV{Đỗ Trung Hiếu}{202418899}
+\tenTV{Đỗ Trung Hiếu}{202418899 (Nhóm trưởng)}
 \begin{itemize}
 \item Soạn phần 5, lập bảng thông số và sơ đồ phân cấp các module của D-Cache 256 B.
 \item Đặc tả chiều truyền, độ rộng và chức năng của các tín hiệu giữa CPU, D-Cache và RAM.

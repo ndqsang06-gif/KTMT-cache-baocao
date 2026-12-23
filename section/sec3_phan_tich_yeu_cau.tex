@@ -37,7 +37,7 @@ Khi bộ xử lý yêu cầu đọc dữ liệu, Cache sẽ trả về word đ�
 \begingroup
 \tikzset{
     cache step/.style={draw=portblue,fill=headerblue!55,minimum width=4cm,
-        minimum height=.8cm,inner sep=4pt,align=center},
+        minimum height=.8cm,inner xsep=4pt,inner ysep=3pt,align=center},
     cache end/.style={draw=HeaderFooterBlue,fill=HeaderFooterBlue,text=white,
         rounded corners=5pt,minimum height=.7cm,inner xsep=6pt},
     cache test/.style={cache step,draw=HeaderFooterBlue,fill=portblue!18,minimum width=4.2cm},
@@ -49,7 +49,7 @@ Khi bộ xử lý yêu cầu đọc dữ liệu, Cache sẽ trả về word đ�
 \begin{figure}[H]
 \caption{Quy trình xử lý thao tác đọc.}\label{fig:cache-read}
 \compactspacing\centering
-\begin{tikzpicture}[font=\sffamily\small,line width=.75pt]
+\begin{tikzpicture}[font=\sffamily\normalsize,line width=.75pt]
     \node[cache end] (start) at (0,0) {BẮT ĐẦU};
     \node[cache step] (input) at (0,-1.3) {Nhận địa chỉ};
     \node[cache step] (split) at (0,-2.6) {Tách Tag / Index / Offset};
@@ -91,7 +91,7 @@ Tương tự thao tác đọc, khi bộ xử lý yêu cầu ghi dữ liệu, Cac
 \begin{figure}[H]
 \caption{Quy trình xử lý thao tác ghi.}\label{fig:cache-write}
 \compactspacing\centering
-\begin{tikzpicture}[font=\sffamily\small,line width=.75pt]
+\begin{tikzpicture}[font=\sffamily\normalsize,line width=.75pt]
     \node[cache end] (start) at (0,0) {BẮT ĐẦU};
     \node[cache step] (input) at (0,-1.3) {Nhận địa chỉ\\và dữ liệu cần ghi};
     \node[cache step] (split) at (0,-2.6) {Tách Tag / Index / Offset};

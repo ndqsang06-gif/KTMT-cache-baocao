@@ -82,6 +82,9 @@
 \definecolor{portblue}{HTML}{245F8F}
 \definecolor{rose}{HTML}{B45678}
 \definecolor{headerblue}{RGB}{229,239,248}
+% Trim only the blank margins of embedded diagrams before fitting them to the text width.
+\newcommand{\reportdiagram}[2]{%
+  \includegraphics[trim={#1},clip,width=.999\linewidth]{figures/#2}}
 \newlength{\tabspace}
 % Keep the outer cell padding inside the full table width.
 \newcommand{\reporttablewidth}[1]{%

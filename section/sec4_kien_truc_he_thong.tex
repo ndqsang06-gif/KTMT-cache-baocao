@@ -18,22 +18,22 @@ Bộ nhớ Cache được tổ chức thành các Set, mỗi Set bao gồm một
 \definecolor{linefill}{HTML}{F8F1F4}
 \resizebox{.96\linewidth}{!}{%
 \begin{tikzpicture}[x=.01cm,y=-.01cm,inner sep=0pt,
-    set label/.style={font=\sffamily\bfseries\fontsize{6.8}{8}\selectfont},
+    set label/.style={font=\sffamily\bfseries\fontsize{7.4}{8.8}\selectfont},
     set frame/.style={draw=setborder,fill=setfill,rounded corners=2.4pt,line width=.65pt},
     cache line/.style={draw=lineborder,fill=linefill,rounded corners=1.6pt,line width=.65pt,
-      minimum width=1.87cm,minimum height=.595cm,font=\sffamily\fontsize{6}{7}\selectfont}]
+      minimum width=1.87cm,minimum height=.595cm,font=\sffamily\fontsize{6.5}{7.6}\selectfont}]
   \useasboundingbox (0,0) rectangle (1073,428);
   \foreach \x/\way in {288/0,526/1,900/{$k-1$}}
     \node[set label] at (\x,25) {Way \way};
-  \node[font=\scriptsize] at (711,25) {$\cdots$};
+  \node[font=\footnotesize] at (711,25) {$\cdots$};
   \foreach \y/\setnum in {90/0,183/1,353/{$S-1$}} {
     \node[set label,anchor=east] at (120,\y) {Set \setnum};
     \draw[set frame] (152,\y-38.25) rectangle (1037,\y+38.25);
     \foreach \x in {288,526,900}
       \node[cache line] at (\x,\y) {Cache Line};
-    \node[font=\scriptsize] at (711,\y) {$\cdots$};
+    \node[font=\footnotesize] at (711,\y) {$\cdots$};
   }
-  \node[font=\scriptsize] at (101,268) {$\vdots$};
+  \node[font=\footnotesize] at (101,268) {$\vdots$};
   \foreach \x in {203,254,...,968}
     \fill[lineborder!45] (\x,268) circle[radius=1.1pt];
 \end{tikzpicture}}
@@ -58,7 +58,7 @@ $$
 \begin{figure}[H]
 \caption{Quy tắc ánh xạ và cơ chế tra cứu của phương pháp Direct Mapping.}\label{fig:direct}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-1.png}
+\reportdiagram{20bp 8bp 20bp 4bp}{extra-1.png}
 \end{figure}
 
 Khi có yêu cầu truy cập, bộ điều khiển Cache thực hiện theo trình tự:
@@ -90,7 +90,7 @@ Trong Fully Associative, toàn bộ Cache được coi là một Set duy nhất 
 \begin{figure}[H]
 \caption{Quy tắc ánh xạ và cơ chế so sánh Tag toàn phần của Fully Associative.}\label{fig:fully}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-2.png}
+\reportdiagram{20bp 8bp 20bp 4bp}{extra-2.png}
 \end{figure}
 
 Khi cần nạp một Data block mới vào Cache:
@@ -124,7 +124,7 @@ Bên trong Set đã được xác định, Data block có thể được đặt 
 \begin{figure}[H]
 \caption{Quy tắc ánh xạ và cơ chế tra cứu của phương pháp $k$-way Set-Associative.}\label{fig:set}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-7.png}
+\reportdiagram{20bp 8bp 20bp 4bp}{slide-7.png}
 \end{figure}
 
 Quá trình tra cứu trong $k$-way Set-Associative diễn ra như sau:
@@ -152,7 +152,7 @@ Quá trình tra cứu trong $k$-way Set-Associative diễn ra như sau:
 \begin{figure}[H]
 \caption{Cấu trúc phân chia các trường địa chỉ theo từng phương pháp ánh xạ.}\label{fig:address}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-3.png}
+\reportdiagram{5bp 0 5bp 0}{extra-3.png}
 \end{figure}
 
 \begin{table}[H]
@@ -188,7 +188,7 @@ Khi xảy ra Cache Miss và cần nạp một Data block mới vào Cache, bộ 
 \begin{figure}[H]
 \caption{Cơ chế cập nhật lịch sử truy cập và chọn Way thay thế của chính sách LRU.}\label{fig:lru_mech}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-4.png}
+\reportdiagram{20bp 20bp 20bp 20bp}{extra-4.png}
 \end{figure}
 
 \textbf{Ưu điểm}
@@ -214,7 +214,7 @@ Khi xảy ra Cache Miss và cần nạp một Data block mới vào Cache, bộ 
 \begin{figure}[H]
 \caption{Cơ chế quản lý con trỏ vòng theo thứ tự nạp của chính sách FIFO.}\label{fig:fifo_mech}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-5.png}
+\reportdiagram{20bp 20bp 20bp 20bp}{extra-5.png}
 \end{figure}
 
 \textbf{Ưu điểm}
@@ -239,7 +239,7 @@ Khi xảy ra Cache Miss và cần nạp một Data block mới vào Cache, bộ 
 \begin{figure}[H]
 \caption{Cơ chế chọn Way thay thế bằng bộ sinh giả ngẫu nhiên của chính sách Random.}\label{fig:random_mech}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-8.png}
+\reportdiagram{20bp 8bp 20bp 4bp}{slide-8.png}
 \end{figure}
 
 \textbf{Ưu điểm}
@@ -292,7 +292,7 @@ Khi xảy ra Write Hit, dữ liệu tại vị trí tương ứng trong Cache lu
 \begin{figure}[H]
 \caption{Luồng cập nhật dữ liệu đồng thời vào Cache và bộ nhớ cấp dưới của chính sách Write-Through.}\label{fig:wt}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-9.png}
+\reportdiagram{20bp 8bp 20bp 4bp}{slide-9.png}
 \end{figure}
 
 \textbf{Ưu điểm}
@@ -319,7 +319,7 @@ Khi xảy ra Write Hit, dữ liệu tại vị trí tương ứng trong Cache lu
 \begin{figure}[H]
 \caption{Luồng cập nhật tại chỗ và trì hoãn ghi trả xuống bộ nhớ cấp dưới của chính sách Write-Back.}\label{fig:wb}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-6.png}
+\reportdiagram{20bp 8bp 20bp 4bp}{extra-6.png}
 \end{figure}
 
 \textbf{Ưu điểm}
@@ -364,7 +364,7 @@ Khi xảy ra Write Miss (địa chỉ cần ghi chưa nằm trong Cache), hệ t
 \begin{figure}[H]
 \caption{Luồng xử lý nạp Data block vào Cache trước khi cập nhật của chính sách Write-Allocate.}\label{fig:write_allocate}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-7.png}
+\reportdiagram{20bp 8bp 20bp 4bp}{extra-7.png}
 \end{figure}
 
 \textbf{Ưu điểm}
@@ -389,7 +389,7 @@ Khi xảy ra Write Miss (địa chỉ cần ghi chưa nằm trong Cache), hệ t
 \begin{figure}[H]
 \caption{Luồng ghi trực tiếp xuống bộ nhớ cấp dưới không nạp Cache Line của chính sách No-Write-Allocate.}\label{fig:no_write_allocate}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-10.png}
+\reportdiagram{20bp 8bp 20bp 4bp}{slide-10.png}
 \end{figure}
 
 \textbf{Ưu điểm}
@@ -428,7 +428,7 @@ Trong các hệ thống đa nhân hoặc có nhiều bộ nhớ Cache độc l�
 \begin{figure}[H]
 \caption{Cơ chế phát sinh bản sao dữ liệu cũ khi nhiều Cache cùng chia sẻ một bộ nhớ chính.}\label{fig:coherency}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-8.png}
+\reportdiagram{20bp 8bp 20bp 4bp}{extra-8.png}
 \end{figure}
 
 Để đảm bảo tính nhất quán dữ liệu, hệ thống đa nhân cần trang bị các giao thức đồng bộ phần cứng (như giao thức Snooping trên bus chia sẻ hoặc giao thức dựa trên thư mục Directory-based) nhằm tự động cập nhật hoặc vô hiệu hóa các bản sao cũ tại những Cache khác mỗi khi có thao tác ghi. Đối với hệ thống đơn nhân chỉ sử dụng một bộ nhớ D-Cache duy nhất kết nối trực tiếp với RAM, hiện tượng bất đồng bộ giữa nhiều Cache không xảy ra; tính đúng đắn của dữ liệu được đảm bảo hoàn toàn thông qua chính sách xử lý Write Hit và Write Miss đã lựa chọn.

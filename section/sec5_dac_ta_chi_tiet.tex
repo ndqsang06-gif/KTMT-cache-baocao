@@ -48,7 +48,7 @@ Mỗi Cache Line gồm có Valid bit, Tag và Data block 128~bit:
 \begin{figure}[H]
 \caption{Cấu trúc một Cache Line và phân chia các word trong khối Data.}\label{fig:cache_line_struct}
 \compactspacing\centering
-\includegraphics[width=.75\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-12.png}
+\includegraphics[width=.82\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-12.png}
 \end{figure}
 
 Để thuận tiện cho việc thiết kế RTL, thông tin điều khiển (Valid bit và Tag) được lưu trữ riêng với Data block trong hai cấu trúc độc lập.
@@ -60,7 +60,7 @@ Mỗi Cache Line gồm có Valid bit, Tag và Data block 128~bit:
 \begin{figure}[H]
 \caption{Cấu trúc phân tách các trường của địa chỉ 16 bit.}\label{fig:address_breakdown}
 \compactspacing\centering
-\includegraphics[width=.75\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-11.png}
+\includegraphics[width=.82\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-11.png}
 \end{figure}
 
 \begin{itemize}
@@ -80,7 +80,7 @@ Hệ thống được phân thành các module, mỗi module đảm nhiệm mộ
 \begin{figure}[H]
 \caption{Sơ đồ phân cấp các module trong hệ thống.}\label{fig:module_hierarchy}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-13.png}
+\reportdiagram{20bp 8bp 20bp 4bp}{slide-13.png}
 \end{figure}
 
 \begin{table}[H]
@@ -150,7 +150,7 @@ Các module này được giản lược ở mức cần thiết để phục v�
 \begin{figure}[H]
 \caption{Sơ đồ khối và luồng xử lý dữ liệu giữa CPU, D-Cache và RAM.}\label{fig:cpu_dcache_ram}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/slide-14.png}
+\reportdiagram{20bp 8bp 20bp 4bp}{slide-14.png}
 \end{figure}
 
 Trong sơ đồ:
@@ -173,7 +173,7 @@ Với mỗi giá trị \texttt{index}, module đọc đồng thời Tag và Vali
 \begin{figure}[H]
 \caption{Sơ đồ hoạt động của module \texttt{tag\_valid\_array}.}\label{fig:tag_valid_array}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-5.pdf}
+\reportdiagram{12bp 3bp 12bp 3bp}{flow-5-5.pdf}
 \end{figure}
 
 \subsubsection{Module \texttt{data\_bank}}
@@ -183,7 +183,7 @@ Mảng dữ liệu gồm 4 Set $\times$ 4 Way. Module đọc đồng thời 4 Li
 \begin{figure}[H]
 \caption{Sơ đồ hoạt động của module \texttt{data\_bank}.}\label{fig:data_bank}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-6.pdf}
+\reportdiagram{12bp 3bp 12bp 3bp}{flow-5-6.pdf}
 \end{figure}
 
 \subsubsection{Module \texttt{hit\_logic}}
@@ -193,7 +193,7 @@ Module sử dụng một khối so sánh tag song song cho 4 Way, tạo \texttt{
 \begin{figure}[H]
 \caption{Sơ đồ hoạt động của module \texttt{hit\_logic}.}\label{fig:hit_logic}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-7.pdf}
+\reportdiagram{12bp 3bp 12bp 3bp}{flow-5-7.pdf}
 \end{figure}
 
 \subsubsection{Module \texttt{word\_select}}
@@ -202,7 +202,7 @@ Module chọn một trong 4 Way và một trong 8 word 16~bit của Line đầu 
 \begin{figure}[H]
 \caption{Sơ đồ hoạt động của module \texttt{word\_select}.}\label{fig:word_select}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-8.pdf}
+\reportdiagram{12bp 3bp 12bp 3bp}{flow-5-8.pdf}
 \end{figure}
 
 \subsubsection{Module \texttt{word\_write\_port}}
@@ -213,7 +213,7 @@ Khi Write Hit, chỉ Way trúng và word được chọn mới được ghi; cá
 \begin{figure}[H]
 \caption{Sơ đồ hoạt động của module \texttt{word\_write\_port}.}\label{fig:word_write_port}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-9.pdf}
+\reportdiagram{12bp 3bp 12bp 3bp}{flow-5-9.pdf}
 \end{figure}
 
 \subsubsection{Module \texttt{replace\_sel}}
@@ -223,7 +223,7 @@ Module \texttt{replace\_sel} sinh \texttt{victim[1:0]} bằng Xorshift32. Nếu 
 \begin{figure}[H]
 \caption{Sơ đồ hoạt động của module \texttt{replace\_sel}.}\label{fig:replace_sel}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-10.pdf}
+\reportdiagram{12bp 3bp 12bp 3bp}{flow-5-10.pdf}
 \end{figure}
 
 \subsection{Thiết kế Cache Controller}
@@ -258,7 +258,7 @@ Tại trạng thái chờ, hệ thống nhận yêu cầu mới và kiểm tra \
 \begin{figure}[H]
 \caption{Sơ đồ hoạt động tại trạng thái \texttt{STATE\_IDLE}.}\label{fig:state_idle}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-11.pdf}
+\reportdiagram{12bp 3bp 12bp 3bp}{flow-5-11.pdf}
 \end{figure}
 
 \subsubsection{\texttt{STATE\_MISS\_WAIT}}
@@ -268,7 +268,7 @@ Giữ \texttt{ram\_read = 1}, chờ \texttt{ram\_ready}. Khi RAM hoàn tất th�
 \begin{figure}[H]
 \caption{Sơ đồ hoạt động tại trạng thái \texttt{STATE\_MISS\_WAIT}.}\label{fig:state_miss_wait}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/flow-5-12.pdf}
+\reportdiagram{12bp 3bp 12bp 3bp}{flow-5-12.pdf}
 \end{figure}
 
 \subsubsection{\texttt{STATE\_WT\_WRITE}}
@@ -278,7 +278,7 @@ Giữ \texttt{ram\_write = 1}, gửi địa chỉ và dữ liệu word xuống R
 \begin{figure}[H]
 \caption{Sơ đồ hoạt động tại trạng thái \texttt{STATE\_WT\_WRITE}.}\label{fig:state_wt_write}
 \compactspacing\centering
-\includegraphics[width=.96\linewidth,height=.34\textheight,keepaspectratio]{figures/extra-15.png}
+\reportdiagram{20bp 8bp 20bp 4bp}{extra-15.png}
 \end{figure}
 
 \subsubsection{Bảng chuyển đổi trạng thái}
